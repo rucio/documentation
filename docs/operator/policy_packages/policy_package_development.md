@@ -15,6 +15,7 @@ The basic elements of a policy package are the following:
 - A `permission.py` module implementing permission
   customisations (optional).
 - A `schema.py` module implementing schema customization (optional).
+- A `role.py` module defining the roles of the instance (optional), see [Role module](#role-module).
 - One or more files for experiment-specific algorithms (optional).
 
 The recommended Python package layouts can be found [here](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/). An example `src`-layout based policy package is as such:
@@ -30,6 +31,7 @@ experiment-rucio-policy-package
 │       │   __init__.py               # required
 │       │   permission.py             # optional
 │       │   schema.py                 # optional
+│       │   role.py                   # optional
 │       │   pfn2lfn.py                # optional (deterministic scope translation algorithm)
 │       │   non_deterministic_pfn.py  # optional (non-deterministic scope translation algorithm)
 │       │   ...
@@ -232,7 +234,8 @@ Before enabling RBAC, make these overrides call the generic function, or mirror 
 
 Managing roles is checked with the actions `list_roles`, `add_role`, `update_role`, `delete_role`,
 `add_role_permission`, `delete_role_permission`, `list_role_accounts`, `add_account_role`, `delete_account_role`,
-`set_account_role_activates_at`, `set_account_role_expires_at` and `clean_expired_account_roles`.
+`set_account_role_activates_at`, `set_account_role_expires_at`, `clean_expired_account_roles`,
+`sync_account_roles` and `sync_roles_from_policy_package`.
 The generic module grants them to root and admins only, through `perm_default`.
 
 It also grants `list_account_roles` to an account listing its own roles,
@@ -250,3 +253,70 @@ and falls back to the generic one otherwise:
   Scopes are filtered with it, given no name.
 
 The callables are built once per listing, so that a long listing does not query the database for each item.
+
+A filter only changes what a listing returns: whether the request is accepted at all is still decided by the permission functions.
+Every listing is filtered the same way. The filtered listings, named after their API calls, hide what the account may not read:
+
+Scopes:
+
+- `list_scopes`: the scopes in which the account reads no DID.
+- `list_scopes_with_account`: the same, when the scopes are listed with the accounts owning them.
+- `get_scopes`: the same, when the scopes of a given account are listed.
+
+DIDs:
+
+- `list_dids`: the DIDs of a scope, when searching them, possibly by metadata.
+- `scope_list`: the DIDs of a scope, when listing the whole scope.
+- `list_new_dids`: the recently created DIDs.
+- `list_content`: the DIDs attached to a collection.
+- `list_content_history`: the DIDs ever attached to a collection, including those detached since.
+- `list_files`: the files of a collection, resolved recursively.
+- `bulk_list_files`: the same, for several collections at once.
+- `list_parent_dids`: the datasets and containers a DID is attached to.
+- `list_archive_content`: the files stored inside an archive.
+- `get_dataset_by_guid`: the datasets containing the file with a given GUID.
+- `list_opendata_dids`: the open data DIDs, other than the public ones.
+
+Replicas:
+
+- `list_replicas`: the replicas, with their PFNs, of the files the account may not read.
+- `list_datasets_per_rse`: the datasets with replicas on an RSE.
+- `get_did_from_pfns`: the DIDs a list of PFNs resolves to.
+- `list_bad_replicas_status`: the bad replicas, and their PFNs.
+- `get_bad_replicas_summary`: the bad replica counts of the scopes the account does not wholly read, which are left out of the sums.
+- `get_suspicious_files`: the suspicious replicas.
+
+Rules and locks:
+
+- `list_replication_rules`: the rules on DIDs the account may not read.
+- `list_associated_replication_rules_for_file`: the rules protecting a file, set on the file or on its parent collections.
+- `examine_replication_rule`: the transfers of a rule, each naming a file of the content of the DID.
+- `get_dataset_locks_bulk`: the dataset locks of several datasets or containers.
+- `get_dataset_locks_by_rse`: the dataset locks on an RSE.
+- `get_replica_locks_for_rule_id`: the replica locks of a rule, each naming a file.
+
+### Role module
+
+A policy package can define the roles of the instance in a `role.py` module.
+It defines the roles and their description, not their permissions nor their assignments,
+which are managed in Rucio. Rucio creates and updates the roles it defines when
+[synchronising the roles with the policy package](operator/role_based_access_control.md#with-the-policy-package).
+
+```python
+roles = {
+    'analysts': {
+        'description': 'Reads the data scopes.',
+    },
+    'production': {
+        'description': 'Runs the production workflows.',
+    },
+}
+```
+
+`roles` may also be a list of definitions, each with its `name`, e.g. `[{'name': 'analysts', 'description': '...'}]`.
+
+The roles are always defined by the main policy package of the instance,
+set by the `RUCIO_POLICY_PACKAGE` environment variable or the `package` option of the `policy` section,
+never by the policy package of a VO.
+Without a role module, the instance has no roles defined by its policy package.
+A malformed role module raises `ErrorLoadingPolicyPackage`.

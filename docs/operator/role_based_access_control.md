@@ -42,10 +42,12 @@ Before enabling RBAC on an existing instance, follow [Upgrading](#upgrading).
 A role has a name, an optional description and two flags:
 
 - `assignable`: whether the role can be assigned to and removed from accounts.
-  A role which is not assignable can only be assigned or removed with `force`.
+  A role which is not assignable can only be assigned or removed with `force`,
+  and the [synchronisation with an identity provider](#with-an-identity-provider) never assigns nor removes it.
 - `locked`: whether the role is protected from changes. Changing the description,
   the `assignable` flag or the permissions of a locked role, or deleting it, requires `force`.
-  Unlocking it does not.
+  New roles are locked by default. Unlocking a role needs no `force`.
+  The [synchronisation with the policy package](#with-the-policy-package) never alters nor deletes a locked role.
 
 A role still assigned to accounts can only be deleted with `force`, which also removes it from these accounts and drops its permissions.
 
@@ -60,7 +62,7 @@ A role is assigned to an account with an optional activation date (`activates_at
 and an optional expiry date (`expires_at`, none by default).
 An assignment grants the role only while it is active: from its activation date until its expiry date.
 An expired assignment grants nothing, but stays in the database until it is removed,
-e.g. by [cleaning the expired assignments](#rest-api).
+e.g. by [removing the expired assignments](#removing-expired-assignments).
 
 ### DID permissions
 
@@ -302,6 +304,7 @@ See the [REST API documentation](https://rucio.cern.ch/documentation/html/rest_a
 |-------------------------------------------|----------------------------------------------------------------------------------------------|
 | `GET /roles/status`                       | Tell whether RBAC is enabled.                                                                |
 | `GET /roles/`                             | List the roles.                                                                              |
+| `PUT /roles/`                             | Synchronise the roles with the policy package, see below. With `dry_run`, only report.       |
 | `POST /roles/<role>`                      | Add a role, with its `description`, `assignable` and `locked`.                               |
 | `PUT /roles/<role>`                       | Change the given `description`, `assignable` and `locked` of a role, with `force` if locked. |
 | `DELETE /roles/<role>`                    | Delete a role, with `force` if it is locked or assigned.                                     |
@@ -313,12 +316,98 @@ See the [REST API documentation](https://rucio.cern.ch/documentation/html/rest_a
 | `PUT /roles/<role>/accounts/<account>`    | Change the given dates of an assignment.                                                     |
 | `DELETE /roles/<role>/accounts/<account>` | Remove a role from an account, with `force` if the role is not assignable.                   |
 | `GET /roles/accounts/<account>`           | List the roles of an account, `@me` for the caller. With `detail`, also their permissions.   |
-| `DELETE /roles/accounts/expired`          | Remove the expired assignments of every account of the VO. With `dry_run`, only report them. |
+| `PUT /roles/accounts/<account>`           | Synchronise the roles of an account with an identity provider, see below.                    |
+| `DELETE /roles/accounts/expired`          | Remove the expired assignments of every account, see below. With `dry_run`, only report.     |
 
 A DID permission is given as its pattern and the list of its operations, possibly empty for `---`:
 
 ```json
 {"did_pattern": "data:raw*", "operations": ["read", "write"]}
+```
+
+## Synchronising roles
+
+Roles and assignments can be managed by hand, but they can also follow an outside source of truth:
+the policy package for the roles themselves, and an identity provider for who holds them.
+Rucio never synchronises on its own: each synchronisation is a call, made by hand or by a periodic job of the operator.
+Only root and admins may make these calls. Each runs in a single transaction, so either all of it is applied or none of it,
+and returns a report of what was done. With `dry_run`, it only reports what it would do: use it first.
+
+### With the policy package
+
+A policy package can define the roles of the instance, with their description and, optionally, their DID permissions,
+see [Role module](operator/policy_packages/policy_package_development.md#role-module).
+These definitions apply only once the roles are synchronised with the policy package,
+through `PUT /roles/` or `RoleClient.sync_roles_from_policy_package`:
+
+```python
+from rucio.client.roleclient import RoleClient
+
+client = RoleClient()
+print(client.sync_roles_from_policy_package(dry_run=True)['summary'])
+client.sync_roles_from_policy_package()
+```
+
+The synchronisation:
+
+- creates the roles the policy package defines which do not exist yet, assignable and unlocked;
+- updates the description of the existing unlocked roles it defines, and their DID permissions if it lists them;
+- deletes the unlocked roles it does not define, including those created through the CLI or the REST API,
+  with their permissions and assignments.
+
+Locked and reserved roles are never touched. Assignments are managed in Rucio:
+the synchronisation only removes those of the roles it deletes.
+A policy package which cannot be loaded, or which lists invalid DID permissions, is reported as a server error,
+and nothing is changed.
+
+The Rucio servers read the role module once per process: after deploying a new version of the policy package
+and restarting the servers, synchronise the roles again. Synchronising when nothing changed is harmless,
+so it can also run periodically, e.g. daily.
+
+:::warning
+A role which is unlocked and not defined by the policy package is deleted, with its permissions and assignments.
+Lock the roles managed in Rucio, which is the default for new roles.
+:::
+
+### With an identity provider
+
+Where the identity provider (IdP) of the instance already tells who belongs to which group,
+the roles of an account can follow it: the IdP supplies the roles of the account, and Rucio brings its assignments in line.
+Rucio does not fetch the roles from the IdP: a job of the operator reads the groups of each user from the IdP,
+maps them to roles, and pushes them, account by account,
+through `PUT /roles/accounts/<account>` or `RoleClient.sync_account_roles`:
+
+```json
+{"roles": {"analysts": null, "production": "2027-01-01T00:00:00"}, "dry_run": false}
+```
+
+`roles` maps each role to the expiry date of its assignment, `null` for none.
+It may also be a list of role names and of `{"role": ..., "expires_at": ...}` objects.
+Dates are in UTC, in ISO 8601 or in the Rucio date format, e.g. `Fri, 01 Jan 2027 00:00:00 UTC`.
+The synchronisation:
+
+1. removes the expired assignments of the account;
+1. removes the roles the account holds and the IdP does not supply, including those assigned in Rucio;
+1. assigns the supplied roles the account does not hold, active from now on;
+1. updates the expiry date of the supplied roles the account holds.
+
+Roles which are not assignable are left untouched: mark a role not assignable to keep it out of the IdP's hands.
+Supplied roles unknown to Rucio are ignored, as are supplied expiry dates which have already passed,
+or are not after the activation date of the assignment.
+
+Run the job as often as a change in the IdP must reach Rucio, e.g. hourly, or whenever the IdP reports a change.
+
+## Removing expired assignments
+
+An expired assignment grants nothing, but it stays in the database until it is removed,
+or until the account is synchronised with an IdP again, which may never happen.
+`DELETE /roles/accounts/expired` or `RoleClient.clean_expired_account_roles` removes the expired assignments
+of every account, whatever the role. Roles are shared by all the VOs of the instance, so this covers every VO.
+Only root and admins may do it. It changes nothing a permission check sees, so it is housekeeping only,
+e.g. from a daily cron job:
+
+```shell
+python3 -c 'from rucio.client.roleclient import RoleClient; print(RoleClient().clean_expired_account_roles()["summary"])'
 ```
 
 ## Upgrading
