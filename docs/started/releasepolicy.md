@@ -11,7 +11,7 @@ every 4 months we produce a major release with a version number like **x.0.0**
 (with x > 0). A major release marks the start of a release line. This release
 line is maintained with minor/patch releases published every two weeks,
 containing bug fixes or minor enhancements,
-with version numbers like **40.y.z** (with y &ge; 0, z &ge; 0). Versions within
+with version numbers like **42.y.z** (with y &ge; 0, z &ge; 0). Versions within
 one release line are always backwards compatible, thus they do not include
 database schema changes, API modifications, or other backward-compatibility
 breaking changes.
@@ -34,9 +34,8 @@ For differences between the versions of a Rucio client and a Rucio server we gua
 compatibility between a server and an older client up until the second LTS release line
 preceding the server.
 
-For example, a 41 Rucio server guarantees client support until the second LTS release line
-preceding its version, thus the 35 LTS release line. Therefore it guarantees support
-of clients of the 35, 36, 37, 38, 39, 40, and 41 release lines.
+For example, a Rucio 42 server guarantees compatibility with clients from release
+lines 38 to 42 inclusive. The two LTS releases preceding 42 are 41 and 38.
 
 A 33 Rucio server guarantees client support of the 1.29, 1.30, 1.31, 32, and 33 release
 lines, while a 32 server guarantees support of the 1.26, 1.27, 1.28, 1.29, 1.30, 1.31, and
@@ -50,7 +49,8 @@ server.
 
 | Version         | Code name                                 | Release date   | Supported until      |
 | --------------- | ----------------------------------------- | -------------- | -------------------- |
-| 42              | How to Train Your Donkey                  | _2026-11_      | _2027-03_            |
+| 43              | Inglorious donkeys                        | _2027-03_      | _Release of 44_      |
+| **42**          | **How to Train Your Donkey**              | **2026-11**    | _2027-03_            |
 | **41 LTS**      | **Donkémon**                              | **2026-07**    | _at least 2028-07_   |
 | 40              | Guardians of the Donkeyverse              | 2026-04        | 2026-07              |
 | 39              | Grand Theft Donkey                        | 2025-12        | 2026-04              |
