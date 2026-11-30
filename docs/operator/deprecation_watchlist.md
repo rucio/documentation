@@ -29,7 +29,6 @@ by a new one.
 
 | Feature                           | Note                                 | Removed in version / date |
 | --------------------------------- | ------------------------------------ | ------------------------- |
-| Old CLI structure                 | New structure is stable since 41.0   | 42.0 / 2026-Nov           |
 | Old WebUI                         | Replaced by the (new) Rucio WebUI    | 43.0 / 2027-Mar           |
 | Temporary unavailable replicas    |                                      | 43.0 / 2027-Mar           |
 | Support for MySQL                 |                                      | 43.0 / 2027-Mar           |
