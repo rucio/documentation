@@ -49,7 +49,9 @@ server.
 
 | Version         | Code name                                 | Release date   | Supported until      |
 | --------------- | ----------------------------------------- | -------------- | -------------------- |
-| 43              | Inglorious donkeys                        | _2027-03_      | _Release of 44_      |
+| 45              | DONK·E                                    | _2027-11_      | _2028-03_            |
+| 44 LTS          | The Donkey wears Panda                    | _2027-07_      | _at least 2029-07_   |
+| 43              | Inglorious donkeys                        | _2027-03_      | _2027-07_            |
 | **42**          | **How to Train Your Donkey**              | **2026-11**    | _2027-03_            |
 | **41 LTS**      | **Donkémon**                              | **2026-07**    | _at least 2028-07_   |
 | 40              | Guardians of the Donkeyverse              | 2026-04        | 2026-07              |
