@@ -30,7 +30,6 @@ by a new one.
 | Feature                           | Note                                 | Removed in version / date |
 | --------------------------------- | ------------------------------------ | ------------------------- |
 | Old WebUI                         | Replaced by the (new) Rucio WebUI    | 43.0 / 2027-Mar           |
-| Temporary unavailable replicas    |                                      | 43.0 / 2027-Mar           |
 | Support for MySQL                 |                                      | 43.0 / 2027-Mar           |
 | Follower daemon                   |                                      | 43.0 / 2027-Mar           |
 | Volatile RSEs                     | Including cache-consumer             | 43.0 / 2027-Mar           |
