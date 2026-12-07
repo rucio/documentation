@@ -1248,6 +1248,10 @@
     <div class="doc doc-contents ">
 
         <p>Submit transfers to FTS3 via JSON.</p>
+<p>When conveyor-&gt;fts_unmanaged_tokens is enabled, the job is submitted with
+unmanaged_tokens set, which tells FTS not to refresh the transfer tokens.
+The offline_access scope is then not requested for the source and destination
+tokens, as FTS has no refresh token to use.</p>
 
 
 <table>
@@ -1281,7 +1285,7 @@
               <p>
                   <span class="doc-param-annotation">
                     <b>TYPE:</b>
-                      <code><span title="dict">dict</span>[<span title="str">str</span>, <span title="str">str</span>]</code>
+                      <code><span title="dict">dict</span>[<span title="str">str</span>, <span title="typing.Union">Union</span>[<span title="str">str</span>, <span title="bool">bool</span>]]</code>
                   </span>
               </p>
             </td>
