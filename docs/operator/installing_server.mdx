@@ -400,9 +400,10 @@ For TPC transfer rucio sends 3 tokens to FTS.
 `fts token [F]`, `src storage token [S]` and `destination storage token [D]`.
 
 :::info
-All tokens sent to FTS (`[F]`, `[S]`, `[D]`) are **managed tokens**.
+By default, all tokens sent to FTS (`[F]`, `[S]`, `[D]`) are **managed tokens**.
 This requires configuring FTS to perform **token exchange and Just in Time token refresh**, so long-running transfers continue even after the original tokens sent from Rucio expires.
 More info [here](https://fts3-docs.web.cern.ch/fts3-docs/docs/token_support.html) and [here](https://fts3-docs.web.cern.ch/fts3-docs/docs/install/upgrades/3.14.html).
+See [Unmanaged tokens](#unmanaged-tokens) for the alternative, where FTS does not refresh the storage tokens.
 :::
 
 ```mermaid
@@ -430,6 +431,49 @@ sequenceDiagram
 
     D->>F: 4. Submit job [F], [S], [D]
 ```
+
+##### Unmanaged tokens
+
+:::info
+Available from Rucio 42.1.0.
+:::
+
+Managed tokens require the storage tokens Rucio sends to FTS to carry the
+`offline_access` scope, so that FTS can obtain a refresh token and renew them
+for the lifetime of the transfer. A deployment that does not want FTS to hold a
+refresh token can instead submit the storage tokens as **unmanaged tokens**:
+FTS uses them as they are and never refreshes them.
+
+Enable it in the server configuration:
+
+```cfg
+[conveyor]
+fts_unmanaged_tokens = True
+```
+
+With this option set, for every FTS job submitted with token authentication
+Rucio:
+
+- sets the `unmanaged_tokens` job parameter on the submission, so FTS does not
+  manage the token lifecycle, and
+- stops requesting the `offline_access` scope for the source (`[S]`) and
+  destination (`[D]`) storage tokens.
+
+The FTS server must be configured to accept jobs with non-managed tokens. See
+[Explicit managed / unmanaged
+tokens](https://fts3-docs.web.cern.ch/fts3-docs/docs/install/upgrades/3.14.html#explicit-managed--unmanaged-tokens)
+in the FTS documentation.
+
+:::warning
+Because the storage tokens are never refreshed, a transfer that outlives the
+token lifetime will fail. Keep the token lifetime granted by the identity
+provider comfortably longer than the expected transfer duration before enabling
+this option.
+:::
+
+The option defaults to `False`, so deployments keep using managed tokens unless
+they opt in. It only affects the storage tokens of jobs submitted with token
+authentication; transfers submitted with X.509 credentials are unaffected.
 
 2. Poller Daemon Token Support
 
