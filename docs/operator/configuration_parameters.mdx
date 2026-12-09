@@ -105,6 +105,10 @@ Rucio will look for the config in the following locations -
     the dogpile system. Default: `600`.
   - **failover_scheme**: Failover schemes. Default: `None`.
   - **filter_transfertool**: _(Optional)_ Default: `None`.
+  - **fts_unmanaged_tokens**: _(Optional, Rucio >= 42.1.0)_ Submit FTS jobs with
+    `unmanaged_tokens`, so that FTS does not refresh the storage tokens. See
+    [Unmanaged tokens](installing_server.mdx#unmanaged-tokens).
+    Boolean. Default: `False`.
   - **ftshosts**: URL of the [File Transfer Service
     (FTS)](https://fts.web.cern.ch/) hosts (separated by commas). Example:
     `https://fts3-pilot.cern.ch:8446, https://fts3-pilot.cern.ch:8446`. <!--NOT
