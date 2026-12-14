@@ -63,6 +63,7 @@ libraries. We also have a contribution guide for those who wish to pitch in.
 - [Client API Documentation](pathname:///html/client_api/accountclient.html)
 - [REST API Documentation](pathname:///html/rest_api_doc.html)
 - [Contributing guide](contributing)
+- [Development Planning](developer/development_planning.md)
 
 ## Contributing to the Documentation
 

@@ -15,12 +15,23 @@ If you have questions, you can reach the core development team on our
 
 ## What should I know before I get started
 
-A contribution can be either a **patch** or a **feature**:
+A contribution can be either a **patch** or a **feature**.
 
-* **Patches** include bugfixes and minor changes to the code and are included in
-  patches that are usually released every two weeks.
+* **Patches** include bug fixes and minor changes to the code and are usually
+  released every two weeks.
 * **Features** include major developments or potentially disruptive changes and
-  are included in feature releases made multiple times a year.
+  are included in major releases several times a year.
+
+If you are planning a larger development, we encourage you to discuss it
+with the relevant [component lead](component_leads.md) before starting the
+implementation. This allows us to discuss the proposed approach, identify
+potential overlaps with ongoing developments and coordinate the development
+effort.
+
+Our [Development Planning](developer/development_planning.md) document
+describes how development priorities are established within the Rucio
+project. Contributions outside the themes and activities identified in the
+Medium-Term Plan and Plan of Work are equally welcome.
 
 The [__repository__](https://github.com/rucio/rucio/) consists of different
 branches:
@@ -88,10 +99,19 @@ contributing (Creating code, documentation, etc.) to the project.
 
 Please ensure that an [__issue__](https://github.com/rucio/rucio/issues/new)
 exists before submitting your contribution as a pull request. The issue should
-contain the motivation, modification and expected results (discussions usually
-happen there). No pull request will be merged without an associated issue
-(release notes are generated from issues). Each issue gets a **unique issue
-number**.
+describe the motivation, proposed modification and expected results.
+Discussions concerning the implementation should generally take place in the
+issue.
+
+All issues are subject to our [Issue Management](developer/issue_management.md)
+guidelines. Opening an issue does not automatically imply its inclusion in a
+particular release. The selection of development issues for a major release
+is described in the
+[Development Planning](developer/development_planning.md#major-release-roadmap)
+document.
+
+No pull request will be merged without an associated issue (release notes
+are generated from issues). Each issue gets a **unique issue number**.
 
 ### 3. Commit your changes
 

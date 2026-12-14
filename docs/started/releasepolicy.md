@@ -5,10 +5,18 @@ sidebar_label: Release Policy
 sidebar_position: 8
 ---
 
-Rucio follows a release policy, based on [semantic versioning](https://semver.org),
-with **major** (named) releases. Approximately
-every 4 months we produce a major release with a version number like **x.0.0**
-(with x > 0). A major release marks the start of a release line. This release
+Rucio follows a release policy based on [semantic versioning](https://semver.org),
+with **major** (named) releases. Approximately every four months we produce a
+major release with a version number like **x.0.0** (with x > 0).
+
+For each major release, the development team establishes a roadmap defining
+the development objectives for the release. The preparation of the roadmap
+and its relationship to the annual Plan of Work and the Medium-Term Plan
+are described in the
+[Development Planning](../developer/development_planning.md#major-release-roadmap)
+document.
+
+A major release marks the start of a release line. This release
 line is maintained with minor/patch releases published every two weeks,
 containing bug fixes or minor enhancements,
 with version numbers like **42.y.z** (with y &ge; 0, z &ge; 0). Versions within
