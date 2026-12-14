@@ -1,6 +1,7 @@
 ---
 id: issue_management
 title: Issue Management
+sidebar_position: 2
 ---
 
 This page describes how issues (bug reports and feature requests) are triaged,
@@ -93,10 +94,20 @@ applies:
 
 ### Reviewing wishlist items
 
-Wishlist issues are **not forgotten** once they are closed. They are revisited
-regularly as part of standing activities such as component issue reviews,
-roadmap planning, and similar review cycles. Any wishlist item can be re-opened
-and re-added to the pipeline when interest and capacity align.
+Wishlist issues are **not forgotten** once they are closed. Component leads
+revisit wishlist items as part of the following activities.
+
+* Regular component issue reviews.
+* Preparation of the annual [Plan of Work](development_planning.md#plan-of-work).
+* Preparation of each
+  [major release roadmap](development_planning.md#major-release-roadmap).
+
+Component leads pay particular attention to wishlist items that contribute
+to the themes in the [Medium-Term Plan](development_planning.md#medium-term-plan)
+or the activities in the Plan of Work.
+
+Any wishlist item can be reopened and added back to the development pipeline
+when interest and capacity align.
 
 The current wishlist of the Rucio repositories is available on the
 [wishlist issues](wishlist_issues.md) page.
@@ -130,7 +141,11 @@ their issue and why.
   lead(s). These apply the decision framework, sweep for issues approaching the
   12- and 24-month thresholds, and revisit `wishlist` and `capacity-review-*`
   items whose review window has come due.
-* **Roadmap planning**: incorporates wishlist review as a standing input.
+* **[Annual planning](development_planning.md#plan-of-work)** includes a
+  review of relevant wishlist items when preparing the Plan of Work.
+* **[Major release planning](development_planning.md#major-release-roadmap)**
+  includes a review of open issues and wishlist items to identify priority
+  issues for the upcoming major release.
 
 ## Message templates
 

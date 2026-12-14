@@ -4,10 +4,9 @@ title: Component leads
 sidebar_label: Component leads
 ---
 
-The component lead is responsible for the planning and development of patches
-and features for the respective component. This does not mean that the component
-lead is the only person developing the component, but he/she should direct the
-efforts and be the point of contact in case of problems. The expectations on
+Component leads are responsible for [planning](developer/development_planning.md)
+and developing patches and features for their components. They guide other
+contributors and act as the point of contact for problems. The expectations on
 component leads and their deputies are described in detail in the
 [component lead duties](./component_lead_duties.md) guide.
 

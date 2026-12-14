@@ -74,6 +74,11 @@ at CERN, with remote participation possibilities. The RAB members agree to
 select a secretary for each meeting who will be in charge of keeping minutes.
 Minutes are kept internal to the RAB.
 
+At its annual planning meeting, the RAB reviews progress on the
+[Medium-Term Plan](developer/development_planning.md#medium-term-plan)
+and recommends which themes to adopt, continue, change or defer.
+The project leader considers these recommendations and decides on the plan.
+
 Should a representative be exceptionally impeded to join a board meeting, they can
 nominate a replacement representative, from their RSC, to join the meeting. The
 replacement must be approved by the Rucio project leader.

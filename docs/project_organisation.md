@@ -9,8 +9,10 @@ community, drives the development based on expertise, technical best-practices a
 input from their respective communities. This openness is core to the identity and
 the success of the project.
 
-To organise the daily development work as well as the long-term strategic objectives
-of the software, the project consists of several entities described on this page.
+This page describes the roles and responsibilities within the project.
+[Development Planning](developer/development_planning.md) explains how the
+communities and the development team set priorities and plan the work for
+each release.
 
 ![Project organisation](/img/project_organisation.svg)
 
