@@ -304,7 +304,13 @@ Example:
 }
 ```
 
-### Configuring Rucio Server for OIDC based authentication
+### Configuring Rucio Server and Rucio Daemons for OIDC based authentication
+
+:::info
+If Rucio server and Rucio daemons are not running on the same machine or don't share their `rucio
+.cfg` file, the following configuration must be added to at least the Rucio server and the Rucio
+conveyor daemons.
+:::
 
 Enable OIDC in `rucio.cfg`:
 
@@ -344,6 +350,43 @@ rucio account identity add --account rucio_user_account \
 - `5b5e5d37-926b-4b42-8a98-a0b4b28baf18` is subject claim of user and `https://wlcg.cloud.cnaf.infn.it/` is issuer url of IdP.
 - The format of `id` has single space after the comma, so be mindful of that.
   :::
+
+### Testing Rucio integration with the OIDC issuer
+
+Before trying to use OIDC in production, it is recommended to validate the OIDC configuration on the
+`conveyor-submitter` machine or container, in particular the ability to get the scopes `storage
+.xxx` required by Rucio (`/xxx` is intentionally used as the path, to ensure that the path has no
+ specific configuration on the OIDC issuer side). To do this, connect to the machine or container and
+execute the following command:
+
+```python
+python3 <<EOF
+import logging
+from rucio.core.oidc import request_token
+
+logging.basicConfig(level=logging.DEBUG)
+audience = "your.fts.api.fqdn"
+for scope in ["fts", "storage.create:/xxx", "storage.modify:/xxx", "storage.read:/xxx" ]:
+    print(f"Requesting a token with audience '{audience}' and scope '{scope}'...")
+    token = request_token(audience=audience, scope=scope, use_cache=False)
+    print(f"Token={token}")
+EOF
+```
+
+The script will test the ability for Rucio to get request successfully a token with the main scopes
+needed by FTS and an audience set to the FTS server. If it works, you see the token obtained for
+each scope else an error message should be displayed helping to identify the issue.
+
+:::tip
+If you get an error, you should check the Rucio client parameters on the OIDC issuer. Errors
+generally come from a misconfiguration on this side. The main causes are:
+
+* Required scopes are not assigned to the Rucio client with the ID specified in `idpsecrets.json`
+* For storage scopes, they are not configured as scopes that receive a path parameter. If the
+OIDC issuer is using INDIGO IAM, it is done by adding *scope matcher* (see INDIGO IAM
+[documentation](https://indigo-iam.github.io/v/v1.15.0/docs/reference/api/scope-policy-api/)).
+:::
+
 
 ### Enabling OIDC for Transfers & Deletions
 
@@ -400,9 +443,10 @@ For TPC transfer rucio sends 3 tokens to FTS.
 `fts token [F]`, `src storage token [S]` and `destination storage token [D]`.
 
 :::info
-All tokens sent to FTS (`[F]`, `[S]`, `[D]`) are **managed tokens**.
+By default, all tokens sent to FTS (`[F]`, `[S]`, `[D]`) are **managed tokens**.
 This requires configuring FTS to perform **token exchange and Just in Time token refresh**, so long-running transfers continue even after the original tokens sent from Rucio expires.
 More info [here](https://fts3-docs.web.cern.ch/fts3-docs/docs/token_support.html) and [here](https://fts3-docs.web.cern.ch/fts3-docs/docs/install/upgrades/3.14.html).
+See [Unmanaged tokens](#unmanaged-tokens) for the alternative, where FTS does not refresh the storage tokens.
 :::
 
 ```mermaid
@@ -430,6 +474,49 @@ sequenceDiagram
 
     D->>F: 4. Submit job [F], [S], [D]
 ```
+
+##### Unmanaged tokens
+
+:::info
+Available from Rucio 42.1.0.
+:::
+
+Managed tokens require the storage tokens Rucio sends to FTS to carry the
+`offline_access` scope, so that FTS can obtain a refresh token and renew them
+for the lifetime of the transfer. A deployment that does not want FTS to hold a
+refresh token can instead submit the storage tokens as **unmanaged tokens**:
+FTS uses them as they are and never refreshes them.
+
+Enable it in the server configuration:
+
+```cfg
+[conveyor]
+fts_unmanaged_tokens = True
+```
+
+With this option set, for every FTS job submitted with token authentication
+Rucio:
+
+- sets the `unmanaged_tokens` job parameter on the submission, so FTS does not
+  manage the token lifecycle, and
+- stops requesting the `offline_access` scope for the source (`[S]`) and
+  destination (`[D]`) storage tokens.
+
+The FTS server must be configured to accept jobs with non-managed tokens. See
+[Explicit managed / unmanaged
+tokens](https://fts3-docs.web.cern.ch/fts3-docs/docs/install/upgrades/3.14.html#explicit-managed--unmanaged-tokens)
+in the FTS documentation.
+
+:::warning
+Because the storage tokens are never refreshed, a transfer that outlives the
+token lifetime will fail. Keep the token lifetime granted by the identity
+provider comfortably longer than the expected transfer duration before enabling
+this option.
+:::
+
+The option defaults to `False`, so deployments keep using managed tokens unless
+they opt in. It only affects the storage tokens of jobs submitted with token
+authentication; transfers submitted with X.509 credentials are unaffected.
 
 2. Poller Daemon Token Support
 

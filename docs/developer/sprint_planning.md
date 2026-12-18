@@ -1,21 +1,27 @@
 ---
 id: sprint_planning
 title: Sprint planning process in Rucio
+sidebar_label: Sprint Planning
+sidebar_position: 3
 ---
 
-Work planning in Rucio is organised in two main ways:
-- **Release roadmaps**: each roadmap corresponds to a major release, as outlined in the [Release Policy](started/releasepolicy.md).
-- **Sprint cycles**: each sprint cycle lasts 2 weeks.
+As part of the [Development Planning](development_planning.md) procedure
+in Rucio, the development activities identified in each
+[major release roadmap](development_planning.md#major-release-roadmap)
+are broken down into two-week sprints.
 
-The main objectives of sprint cycles are to:
-- Break down each roadmap into 2-week sprint iterations
-    - This should result in smaller, more actionable items
-- Have more visibility of unplanned tasks that occur during a major release cycle, and that might not be part of the initial roadmap
-- More granular understanding of what the members of the team are currently focusing on in the shorter term.
+The main objectives of sprint cycles are to
 
-As the Rucio development team is distributed,
-the sprint planning process in Rucio is **completely asynchronous, with no meetings**,
-resulting in minimal overhead.
+- Break down the development activities of each major release roadmap into
+  smaller, more actionable items.
+- Provide greater visibility of unplanned tasks that occur during a major
+  release cycle and might not be part of the initial roadmap.
+- Provide a more granular understanding of what individual members of the
+  development team are currently working on.
+
+As the Rucio development team is distributed, the sprint planning process
+in Rucio is **completely asynchronous, with no meetings**, resulting in
+minimal overhead.
 
 ## Duration
 Given a two-week period, the sprint:
@@ -32,13 +38,13 @@ For example, for a full-time developer devoting 100% of 10 working days to Rucio
 ## Issues
 
 ### Priority
-The **priority** of an issue indicates whether the issue is part of the release roadmap objectives or not.
-This is indicated by the presence of a `priority` label on the issue.
 
-Sub-issues of `priority` issues should also be labeled as `priority`.
-This is because a `priority` issue might be too large (see the [Size estimation](#size-estimation) section) to fit in a single sprint,
-and are broken down into sub-issues, which should still be prioritised over non-priority issues.
+The `Priority` flag on the GitHub project board indicates whether an issue
+is part of the development objectives of the major release roadmap.
 
+Sub-issues of priority issues should also have the `Priority` flag set.
+If a priority issue is [too large for a single sprint](#size-estimation),
+its sub-issues should still take precedence over non-priority issues.
 
 ### Size estimation
 Each issue is assigned a size based on how many days of work the responsible developer estimates the issue to take.

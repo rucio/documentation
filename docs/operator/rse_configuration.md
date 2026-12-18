@@ -4,6 +4,28 @@ This section provides an overview of Rucio Storage Elements (RSEs) from an opera
 
 The Rucio Storage Elements (RSEs) are the fundamental storage endpoints in a Rucio deployment. They represent physical or logical storage locations where data files are stored.
 
+## Prerequisites
+
+- A Rucio client, version 42 or later,
+  [set up and authenticated](../user/setting_up_the_rucio_client)
+  against a Rucio instance, for example the
+  [development environment](setting_up_demo).
+- An account with admin rights (for example `root`): adding RSEs, protocols,
+  attributes, distances and account limits needs admin rights.
+- These variables, used by the commands on this page:
+
+  ```bash
+  export RUCIO_ACCOUNT=root        # gets quota on the new RSEs
+  export RUCIO_SCOPE=test          # a scope your account can write to
+  export RUCIO_FTS=YOUR_FTS_URL    # e.g. https://fts.example.com:8446
+  ```
+
+The examples create the RSEs `POSIX_RSE`, `WEBDAV_RSE`, `EXAMPLE_DISK_RSE`,
+`EXAMPLE_TAPE_RSE` and `EXPERIMENT_TAPE_RSE`. The POSIX example runs as it is.
+The WebDAV, Disk and Tape examples need your storage endpoint: set the
+`YOUR_...` placeholders at the top of each example. [Clean up](#clean-up)
+removes everything the page creates.
+
 ## RSE Configuration Concepts
 Before diving into the setup methods, it's important to understand the main concepts that define RSE configuration:
 
@@ -11,15 +33,15 @@ Before diving into the setup methods, it's important to understand the main conc
 
 Rucio distinguishes between **RSE settings** (properties of the RSE itself) and **RSE attributes** (key-value metadata).
 
-**RSE Settings** (configured via `rucio rse update` or `RSEClient.update_rse()`):
+**RSE Settings** (configured via `rucio rse update` or `Client.update_rse()`):
 - `rse_type`: Defines whether the RSE is `DISK` or `TAPE` (defaults to `DISK`)
-- `verify_checksum`: Boolean controlling checksum verification
 - `deterministic`: Boolean controlling whether RSE uses deterministic file paths
 - Geographic fields: `city`, `country_name`, `latitude`, `longitude`, `region_code`, `time_zone`
 
 More can be found in the [RSE Settings configuration page](configuration_parameters/#rse-settings).
 
-**RSE Attributes** (configured via `rucio rse attribute add` or `RSEClient.add_rse_attribute()`):
+**RSE Attributes** (configured via `rucio rse attribute set` or `Client.add_rse_attribute()`):
+- `verify_checksum`: Boolean controlling checksum verification
 - `lfn2pfn_algorithm`: Algorithm name for generating physical paths on **deterministic RSEs** (defaults to `lfn2pfn_algorithm_default` from policy config if not set)
 - `naming_convention`: Algorithm name for generating physical file names on **non-deterministic RSEs** (typically tape systems)
 - `fts`: FTS endpoint URL (required only if using FTS for third-party transfers)
@@ -27,8 +49,8 @@ More can be found in the [RSE Settings configuration page](configuration_paramet
 - Storage characteristics, transfer policies, monitoring endpoints
 
 :::danger[Important Configuration Notes]
-1. **RSE Type**: Set via `rucio rse update --rse RSE_NAME --rse-type TAPE` (not as an attribute). Defaults to `DISK` if omitted.
-2. **FTS Endpoint**: Only required if your deployment uses FTS for transfers. Set as an attribute: `rucio rse attribute add --rse RSE_NAME --key fts --value https://fts.example.com:8446`
+1. **RSE Type**: Set via `rucio rse update RSE_NAME --key rse_type --value TAPE` (not as an attribute). Defaults to `DISK` if omitted.
+2. **FTS Endpoint**: Only required if your deployment uses FTS for transfers. Set as an attribute: `rucio rse attribute set RSE_NAME --key fts --value https://fts.example.com:8446`
 3. **LFN2PFN Algorithm**: Must be set as an RSE attribute during initial setup. This is effectively immutable and should be chosen carefully based on whether your RSE is deterministic.
 :::
 
@@ -70,7 +92,8 @@ Both methods achieve the same result. Choose the method that best fits your work
 
 The CLI approach is straightforward and suitable for interactive setup or shell scripts.
 
-**Basic workflow:**
+**Basic workflow** (a template: replace the upper-case placeholders; the
+[examples](#rse-configuration-examples) below are ready to run):
 
 ```bash
 # 1. Add the RSE
@@ -79,47 +102,43 @@ rucio rse add RSE_NAME
 # 2. Set RSE type
 rucio rse update RSE_NAME --key rse_type --value DISK  # or TAPE
 
-# 3. Add attributes
-rucio rse attribute add RSE_NAME --key attribute_name --value attribute_value
+# 3. Set attributes
+rucio rse attribute set RSE_NAME --key ATTRIBUTE_NAME --value ATTRIBUTE_VALUE
 
 # 4. Add protocol(s)
-rucio rse protocol add --host hostname --scheme scheme --prefix /path \
-  --port port --impl implementation \
-  --domain-json '{"wan": {...}, "lan": {...}}' \
-  RSE_NAME
+rucio rse protocol add RSE_NAME --hostname HOSTNAME --scheme SCHEME --prefix /PATH \
+  --port PORT --impl IMPLEMENTATION \
+  --domain-json '{"wan": {"read": 1, "write": 1, "delete": 1}, "lan": {"read": 1, "write": 1, "delete": 1}}'
 
 # 5. Set account limits
-rucio account limit add account_name --rse RSE_NAME --bytes quota
+rucio account limit set ACCOUNT_NAME --rse RSE_NAME --bytes QUOTA
 ```
 
 ### Method 2: Using the Python Client API
 
 The Python Client API is the recommended approach for automation, complex configurations, or when integrating with other Python tools.
 
-**Basic workflow:**
+**Basic workflow** (a template: replace the upper-case placeholders):
 
 ```python
 #!/usr/bin/env python
-from rucio.client.rseclient import RSEClient
-from rucio.client.accountlimitclient import AccountLimitClient
+from rucio.client.client import Client
 
-# Initialize clients
-rse_client = RSEClient()
-account_limit_client = AccountLimitClient()
+# Initialize client
+client = Client()
 
 # 1. Add the RSE
-rse_client.add_rse(rse='RSE_NAME', rse_type='DISK')  # or rse_type='TAPE'
+client.add_rse(rse='RSE_NAME', rse_type='DISK')  # or rse_type='TAPE'
 
-# 2. Add attributes
-rse_client.add_rse_attribute(rse='RSE_NAME', key='lfn2pfn_algorithm', value='identity')
-#rse_client.add_rse_attribute(rse='RSE_NAME', key='attribute_name', value='attribute_value')
+# 2. Set attributes
+client.add_rse_attribute(rse='RSE_NAME', key='lfn2pfn_algorithm', value='identity')
 
 # 3. Add protocol
 params = {
     'scheme': 'https',
-    'hostname': 'hostname',
-    'port': 443,
-    'prefix': '/path',
+    'hostname': 'HOSTNAME',
+    'port': PORT,
+    'prefix': '/PATH',
     'impl': 'rucio.rse.protocols.gfal.Default',
     'domains': {
         'lan': {'read': 1, 'write': 1, 'delete': 1},
@@ -127,10 +146,10 @@ params = {
                 'third_party_copy_read': 1, 'third_party_copy_write': 1}
     }
 }
-rse_client.add_protocol('RSE_NAME', params)
+client.add_protocol('RSE_NAME', params)
 
 # 4. Set account limits
-account_limit_client.set_account_limit('account_name', 'RSE_NAME', bytes_limit)
+client.set_account_limit(account='ACCOUNT_NAME', rse='RSE_NAME', bytes_=QUOTA, locality='local')
 ```
 
 ---
@@ -150,19 +169,43 @@ POSIX RSEs use the `file://` protocol and require direct filesystem access. They
 rucio rse add POSIX_RSE
 
 # Set backend type
-rucio rse attribute add --key backend_type --value POSIX POSIX_RSE
+rucio rse attribute set POSIX_RSE --key backend_type --value POSIX
 
 # Configure storage usage monitoring
-rucio rse attribute add --key storage_usage_tool \
-  --value 'rucio.rse.protocols.posix.Default.getSpace' POSIX_RSE
+rucio rse attribute set POSIX_RSE --key storage_usage_tool \
+  --value 'rucio.rse.protocols.posix.Default.getSpace'
+
 # Add protocol
-rucio rse protocol add --host localhost \
-  --scheme file --prefix '/data/posix-rse-1' \
-  --impl 'rucio.rse.protocols.posix.Default' \
-  --domain-json '{"lan": {"read": 1, "write": 1, "delete": 1}, "wan": {"read": 1, "write": 1, "delete": 1}}' POSIX_RSE
+rucio rse protocol add POSIX_RSE --hostname localhost \
+  --scheme file --prefix /tmp/rucio/posix-rse \
+  --impl rucio.rse.protocols.posix.Default \
+  --domain-json '{"lan": {"read": 1, "write": 1, "delete": 1}, "wan": {"read": 1, "write": 1, "delete": 1}}'
 
 # Set account limits
-rucio account limit add --rse POSIX_RSE --bytes infinity root
+rucio account limit set $RUCIO_ACCOUNT --rse POSIX_RSE --bytes infinity
+```
+
+**Testing the RSE:**
+
+Upload a small file with a 60-second rule lifetime, check its replica and
+download it again:
+
+```bash
+export TEST_FILE=rse-test-$(date +%s).txt
+echo "Rucio RSE test" > /tmp/$TEST_FILE
+rucio upload --rse POSIX_RSE --scope $RUCIO_SCOPE --lifetime 60 /tmp/$TEST_FILE
+rucio replica list file $RUCIO_SCOPE:$TEST_FILE
+rucio download --dir /tmp/rse-test $RUCIO_SCOPE:$TEST_FILE
+```
+
+`rucio replica list file` shows the replica on `POSIX_RSE`:
+
+```text
++---------+-------------------------+------------+-----------+------------------------------------------------------------------------------------+
+| SCOPE   | NAME                    | FILESIZE   | ADLER32   | RSE: REPLICA                                                                       |
+|---------+-------------------------+------------+-----------+------------------------------------------------------------------------------------|
+| test    | rse-test-1796731836.txt | 15.000 B   | 297b04f7  | POSIX_RSE: file://localhost/tmp/rucio/posix-rse/test/ae/21/rse-test-1796731836.txt |
++---------+-------------------------+------------+-----------+------------------------------------------------------------------------------------+
 ```
 
 ---
@@ -177,59 +220,62 @@ WebDAV RSEs provide remote access where external clients need to upload and down
 
 ```bash
 RUCIO_RSE_NAME="WEBDAV_RSE"
-HOST="webdav.example.com"
-PREFIX="/webdav"
+HOST="YOUR_WEBDAV_HOST"
+PORT="YOUR_WEBDAV_PORT"       # e.g. 443
+PREFIX="YOUR_WEBDAV_PREFIX"   # e.g. /rucio
 
 # Add RSE
 rucio rse add $RUCIO_RSE_NAME
 
 # Set RSE type if needed (defaults to DISK)
-# rucio rse update --rse-type DISK $RUCIO_RSE_NAME
+# rucio rse update $RUCIO_RSE_NAME --key rse_type --value DISK
 
 # Set attributes
-rucio rse attribute add --key lfn2pfn_algorithm --value identity $RUCIO_RSE_NAME
-rucio rse attribute add --key fts --value https://fts.example.com:8446 $RUCIO_RSE_NAME
-rucio rse attribute add --key greedyDeletion --value true $RUCIO_RSE_NAME
-
-# Update settings
-rucio rse update --verify-checksum false $RUCIO_RSE_NAME
+rucio rse attribute set $RUCIO_RSE_NAME --key lfn2pfn_algorithm --value identity
+rucio rse attribute set $RUCIO_RSE_NAME --key fts --value $RUCIO_FTS
+rucio rse attribute set $RUCIO_RSE_NAME --key greedyDeletion --value true
+rucio rse attribute set $RUCIO_RSE_NAME --key verify_checksum --value false
 
 # Add davs protocol
-rucio rse protocol add --host $HOST $RUCIO_RSE_NAME \
-  --scheme davs --prefix $PREFIX --port 8443 \
+rucio rse protocol add $RUCIO_RSE_NAME --hostname $HOST \
+  --scheme davs --prefix $PREFIX --port $PORT \
   --impl rucio.rse.protocols.gfal.Default \
   --domain-json '{"wan": {"read": 1, "write": 1, "delete": 1, "third_party_copy_read": 1, "third_party_copy_write": 1}, "lan": {"read": 1, "write": 1, "delete": 1}}'
 
 # Set account limits
-rucio account limit add --rse $RUCIO_RSE_NAME --bytes infinity root
+rucio account limit set $RUCIO_ACCOUNT --rse $RUCIO_RSE_NAME --bytes infinity
 ```
 
 **Using Python Client API:**
 
 ```python
 #!/usr/bin/env python
-from rucio.client.rseclient import RSEClient
+import os
+
+from rucio.client.client import Client
+
+HOST = 'YOUR_WEBDAV_HOST'
+PORT = 443                     # your WebDAV port
+PREFIX = 'YOUR_WEBDAV_PREFIX'  # e.g. /rucio
 
 # Initialize client
-rse_client = RSEClient()
+client = Client()
 
 # Add RSE (defaults to DISK type)
-rse_client.add_rse('WEBDAV_RSE')
+client.add_rse('WEBDAV_RSE')
 
 # Set attributes
-rse_client.add_rse_attribute(rse='WEBDAV_RSE', key='lfn2pfn_algorithm', value='identity')
-rse_client.add_rse_attribute(rse='WEBDAV_RSE', key='fts', value='https://fts.example.com:8446')
-rse_client.add_rse_attribute(rse='WEBDAV_RSE', key='greedyDeletion', value=True)
-
-# Update settings
-rse_client.update_rse(rse='WEBDAV_RSE', parameters={'verify_checksum': False})
+client.add_rse_attribute(rse='WEBDAV_RSE', key='lfn2pfn_algorithm', value='identity')
+client.add_rse_attribute(rse='WEBDAV_RSE', key='fts', value=os.environ['RUCIO_FTS'])
+client.add_rse_attribute(rse='WEBDAV_RSE', key='greedyDeletion', value=True)
+client.add_rse_attribute(rse='WEBDAV_RSE', key='verify_checksum', value=False)
 
 # Protocol parameters
 params = {
     'scheme': 'davs',
-    'prefix': '/webdav',
-    'hostname': 'webdav.example.com',
-    'port': 8443,
+    'prefix': PREFIX,
+    'hostname': HOST,
+    'port': PORT,
     'impl': 'rucio.rse.protocols.gfal.Default',
     'domains': {
         "lan": {
@@ -250,7 +296,10 @@ params = {
 }
 
 # Setup protocol
-rse_client.add_protocol('WEBDAV_RSE', params)
+client.add_protocol('WEBDAV_RSE', params)
+
+# Set account limits (-1 means unlimited)
+client.set_account_limit(account=os.environ['RUCIO_ACCOUNT'], rse='WEBDAV_RSE', bytes_=-1, locality='local')
 ```
 
 ---
@@ -263,59 +312,68 @@ Disk RSEs provide fast access to active data and are typically backed by systems
 
 ```bash
 RUCIO_RSE_NAME="EXAMPLE_DISK_RSE"
-HOST="storage.example.com"
-PREFIX="/storage/rucio" # If using EOS, note that the path is //eos/your-path
+HOST="YOUR_DISK_HOST"
+HTTPS_PORT="YOUR_HTTPS_PORT"   # e.g. 443
+ROOT_PORT="YOUR_XROOTD_PORT"   # e.g. 1094
+PREFIX="YOUR_DISK_PREFIX"      # If using EOS, note that the path is //eos/your-path
 
 # Create RSE
 rucio rse add $RUCIO_RSE_NAME
 
 # Set RSE type and attributes
 rucio rse update $RUCIO_RSE_NAME --key rse_type --value DISK
-rucio rse attribute add $RUCIO_RSE_NAME --key lfn2pfn_algorithm --value identity
-rucio rse attribute add $RUCIO_RSE_NAME --key fts --value https://fts.example.com:8446
+rucio rse attribute set $RUCIO_RSE_NAME --key lfn2pfn_algorithm --value identity
+rucio rse attribute set $RUCIO_RSE_NAME --key fts --value $RUCIO_FTS
 
 # Add HTTPS protocol (primary for transfers)
-rucio rse protocol add --host $HOST $RUCIO_RSE_NAME \
+rucio rse protocol add $RUCIO_RSE_NAME --hostname $HOST \
   --scheme https \
   --prefix $PREFIX \
-  --port 8444 \
+  --port $HTTPS_PORT \
   --impl rucio.rse.protocols.gfal.Default \
   --domain-json '{"wan": {"read": 1, "write": 1, "delete": 1, "third_party_copy_read": 1, "third_party_copy_write": 1}, "lan": {"read": 1, "write": 1, "delete": 1}}'
 
 # Add ROOT protocol (alternative access method)
-rucio rse protocol add --host $HOST $RUCIO_RSE_NAME \
+rucio rse protocol add $RUCIO_RSE_NAME --hostname $HOST \
   --scheme root \
   --prefix $PREFIX \
-  --port 1094 \
+  --port $ROOT_PORT \
   --impl rucio.rse.protocols.gfal.Default \
   --domain-json '{"wan": {"read": 1, "write": 1, "delete": 1, "third_party_copy_read": 1, "third_party_copy_write": 1}, "lan": {"read": 1, "write": 1, "delete": 1}}'
 
 # Set account limits
-rucio account limit add root --rse $RUCIO_RSE_NAME --bytes infinity
+rucio account limit set $RUCIO_ACCOUNT --rse $RUCIO_RSE_NAME --bytes infinity
 ```
 
 **Using Python Client API:**
 
 ```python
 #!/usr/bin/env python
-from rucio.client.rseclient import RSEClient
+import os
+
+from rucio.client.client import Client
+
+HOST = 'YOUR_DISK_HOST'
+HTTPS_PORT = 443               # your HTTPS port
+ROOT_PORT = 1094               # your XRootD port
+PREFIX = 'YOUR_DISK_PREFIX'    # If using EOS, note that the path is //eos/your-path
 
 # Initialize client
-rse_client = RSEClient()
+client = Client()
 
 # Add RSE (defaults to DISK type)
-rse_client.add_rse('EXAMPLE_DISK_RSE')
+client.add_rse('EXAMPLE_DISK_RSE')
 
 # Set attributes
-rse_client.add_rse_attribute(rse='EXAMPLE_DISK_RSE', key='lfn2pfn_algorithm', value='identity')
-rse_client.add_rse_attribute(rse='EXAMPLE_DISK_RSE', key='fts', value='https://fts.example.com:8446')
+client.add_rse_attribute(rse='EXAMPLE_DISK_RSE', key='lfn2pfn_algorithm', value='identity')
+client.add_rse_attribute(rse='EXAMPLE_DISK_RSE', key='fts', value=os.environ['RUCIO_FTS'])
 
 # Add HTTPS protocol
 https_params = {
     'scheme': 'https',
-    'hostname': 'storage.example.com',
-    'port': 8444,
-    'prefix': '/storage/rucio',
+    'hostname': HOST,
+    'port': HTTPS_PORT,
+    'prefix': PREFIX,
     'impl': 'rucio.rse.protocols.gfal.Default',
     'domains': {
         'lan': {'read': 1, 'write': 1, 'delete': 1},
@@ -323,14 +381,14 @@ https_params = {
                 'third_party_copy_read': 1, 'third_party_copy_write': 1}
     }
 }
-rse_client.add_protocol('EXAMPLE_DISK_RSE', https_params)
+client.add_protocol('EXAMPLE_DISK_RSE', https_params)
 
 # Add ROOT protocol
 root_params = {
     'scheme': 'root',
-    'hostname': 'storage.example.com',
-    'port': 1094,
-    'prefix': '/storage/rucio',
+    'hostname': HOST,
+    'port': ROOT_PORT,
+    'prefix': PREFIX,
     'impl': 'rucio.rse.protocols.gfal.Default',
     'domains': {
         'lan': {'read': 1, 'write': 1, 'delete': 1},
@@ -338,7 +396,10 @@ root_params = {
                 'third_party_copy_read': 1, 'third_party_copy_write': 1}
     }
 }
-rse_client.add_protocol('EXAMPLE_DISK_RSE', root_params)
+client.add_protocol('EXAMPLE_DISK_RSE', root_params)
+
+# Set account limits (-1 means unlimited)
+client.set_account_limit(account=os.environ['RUCIO_ACCOUNT'], rse='EXAMPLE_DISK_RSE', bytes_=-1, locality='local')
 ```
 
 :::info
@@ -357,53 +418,60 @@ Tape RSEs are used for long-term archival storage with higher latency but larger
 
 ```bash
 RUCIO_RSE_NAME="EXAMPLE_TAPE_RSE"
-HOST="tape-storage.example.com"
-PREFIX="/tape/archive" # If using EOS, note that the path is //eos/your-path
+HOST="YOUR_TAPE_HOST"
+PORT="YOUR_TAPE_PORT"       # e.g. 443
+PREFIX="YOUR_TAPE_PREFIX"   # If using EOS, note that the path is //eos/your-path
 
 # Create RSE
 rucio rse add $RUCIO_RSE_NAME
 
 # Set RSE type and attributes
 rucio rse update $RUCIO_RSE_NAME --key rse_type --value TAPE
-rucio rse attribute add $RUCIO_RSE_NAME --key lfn2pfn_algorithm --value identity
-rucio rse attribute add $RUCIO_RSE_NAME --key fts --value https://fts.example.com:8446
-rucio rse attribute add $RUCIO_RSE_NAME --key archive_timeout --value 86400
+rucio rse attribute set $RUCIO_RSE_NAME --key lfn2pfn_algorithm --value identity
+rucio rse attribute set $RUCIO_RSE_NAME --key fts --value $RUCIO_FTS
+rucio rse attribute set $RUCIO_RSE_NAME --key archive_timeout --value 86400
 
 # Add HTTPS protocol only (root protocol can cause issues with tape)
-rucio rse protocol add --host $HOST $RUCIO_RSE_NAME \
+rucio rse protocol add $RUCIO_RSE_NAME --hostname $HOST \
   --scheme https \
   --prefix $PREFIX \
-  --port 8444 \
+  --port $PORT \
   --impl rucio.rse.protocols.gfal.Default \
   --domain-json '{"wan": {"read": 1, "write": 1, "delete": 1, "third_party_copy_read": 1, "third_party_copy_write": 1}, "lan": {"read": 1, "write": 1, "delete": 1}}'
 
 # Set account limits
-rucio account limit add root --rse $RUCIO_RSE_NAME --bytes infinity
+rucio account limit set $RUCIO_ACCOUNT --rse $RUCIO_RSE_NAME --bytes infinity
 ```
 
 **Using Python Client API:**
 
 ```python
 #!/usr/bin/env python
-from rucio.client.rseclient import RSEClient
+import os
+
+from rucio.client.client import Client
+
+HOST = 'YOUR_TAPE_HOST'
+PORT = 443                     # your tape endpoint's port
+PREFIX = 'YOUR_TAPE_PREFIX'    # If using EOS, note that the path is //eos/your-path
 
 # Initialize client
-rse_client = RSEClient()
+client = Client()
 
 # Add RSE with TAPE type
-rse_client.add_rse('EXAMPLE_TAPE_RSE', rse_type='TAPE')
+client.add_rse('EXAMPLE_TAPE_RSE', rse_type='TAPE')
 
 # Set attributes
-rse_client.add_rse_attribute(rse='EXAMPLE_TAPE_RSE', key='lfn2pfn_algorithm', value='identity')
-rse_client.add_rse_attribute(rse='EXAMPLE_TAPE_RSE', key='fts', value='https://fts.example.com:8446')
-rse_client.add_rse_attribute(rse='EXAMPLE_TAPE_RSE', key='archive_timeout', value=86400)
+client.add_rse_attribute(rse='EXAMPLE_TAPE_RSE', key='lfn2pfn_algorithm', value='identity')
+client.add_rse_attribute(rse='EXAMPLE_TAPE_RSE', key='fts', value=os.environ['RUCIO_FTS'])
+client.add_rse_attribute(rse='EXAMPLE_TAPE_RSE', key='archive_timeout', value=86400)
 
 # Add HTTPS protocol
 params = {
     'scheme': 'https',
-    'hostname': 'tape-storage.example.com',
-    'port': 8444,
-    'prefix': '/tape/archive',
+    'hostname': HOST,
+    'port': PORT,
+    'prefix': PREFIX,
     'impl': 'rucio.rse.protocols.gfal.Default',
     'domains': {
         'lan': {'read': 1, 'write': 1, 'delete': 1},
@@ -411,7 +479,10 @@ params = {
                 'third_party_copy_read': 1, 'third_party_copy_write': 1}
     }
 }
-rse_client.add_protocol('EXAMPLE_TAPE_RSE', params)
+client.add_protocol('EXAMPLE_TAPE_RSE', params)
+
+# Set account limits (-1 means unlimited)
+client.set_account_limit(account=os.environ['RUCIO_ACCOUNT'], rse='EXAMPLE_TAPE_RSE', bytes_=-1, locality='local')
 ```
 
 **Key Differences from Disk RSEs:**
@@ -425,14 +496,21 @@ rse_client.add_protocol('EXAMPLE_TAPE_RSE', params)
 
 ### Setting RSE Attributes
 
-```bash
-# Using rucio CLI
-rucio rse attribute add RSE_NAME --key attribute_name --value attribute_value
+Reference syntax (replace the upper-case placeholders). Setting an attribute
+that already exists overwrites it.
 
-# Using Python Client API
-from rucio.client.rseclient import RSEClient
-rse_client = RSEClient()
-rse_client.add_rse_attribute(rse='RSE_NAME', key='attribute_name', value='attribute_value')
+Using the `rucio` CLI:
+
+```bash
+rucio rse attribute set RSE_NAME --key ATTRIBUTE_NAME --value ATTRIBUTE_VALUE
+```
+
+Using the Python Client API:
+
+```python
+from rucio.client.client import Client
+client = Client()
+client.add_rse_attribute(rse='RSE_NAME', key='ATTRIBUTE_NAME', value='ATTRIBUTE_VALUE')
 ```
 
 ---
@@ -483,11 +561,14 @@ Account limits control how much space an account can use on an RSE.
 ### Setting Limits
 
 ```bash
-# Set unlimited quota for root account
-rucio account limit add root --rse RSE_NAME --bytes infinity
+# Set unlimited quota for your account
+rucio account limit set $RUCIO_ACCOUNT --rse WEBDAV_RSE --bytes infinity
 
-# Set specific quota (in bytes)
-rucio account limit add user_account --rse RSE_NAME --bytes 1TB
+# Set a specific quota (in bytes, or with a unit such as 1TB)
+rucio account limit set $RUCIO_ACCOUNT --rse WEBDAV_RSE --bytes 1TB
+
+# Show the limits
+rucio account limit list $RUCIO_ACCOUNT --rse WEBDAV_RSE
 ```
 
 ---
@@ -499,7 +580,7 @@ Non-deterministic RSEs don't follow the standard deterministic logical-to-physic
 ### Key Differences from Deterministic RSEs
 
 **Deterministic RSEs** (typical disk systems):
-- Use `lfn2pfn_algorithm` **setting** to derive physical paths from scope and name alone
+- Use `lfn2pfn_algorithm` **attribute** to derive physical paths from scope and name alone
 - Support both direct uploads and replications
 - Physical file path can be computed on-demand from the logical file name
 - Example: File `scope:name` → `/storage/rucio/scope/name`
@@ -517,11 +598,11 @@ Non-deterministic RSEs don't follow the standard deterministic logical-to-physic
 RUCIO_RSE_NAME="EXPERIMENT_TAPE_RSE"
 
 # Add as non-deterministic RSE
-rucio rse add --non-deterministic $RUCIO_RSE_NAME
+rucio rse add $RUCIO_RSE_NAME --non-deterministic
 
 # Set type and attributes
-rucio rse update --key rse_type --value TAPE $RUCIO_RSE_NAME
-rucio rse attribute add --key naming_convention --value experiment_tape $RUCIO_RSE_NAME
+rucio rse update $RUCIO_RSE_NAME --key rse_type --value TAPE
+rucio rse attribute set $RUCIO_RSE_NAME --key naming_convention --value experiment_tape
 ```
 
 **When to Use:**
@@ -534,7 +615,7 @@ For non-deterministic RSEs:
 1. Physical file paths must be registered explicitly during replication
 2. Files cannot be uploaded directly by clients (only via replication)
 3. The `naming_convention` attribute must reference a `non_deterministic_pfn` algorithm in your [policy package](policy_packages/policy_packages_overview)
-4. Do NOT set `lfn2pfn_algorithm` setting on non-deterministic RSEs
+4. Do NOT set the `lfn2pfn_algorithm` attribute on non-deterministic RSEs
 :::
 
 ---
@@ -551,11 +632,14 @@ See the [**related storage documentation**](../started/concepts/rucio_storage_el
 :::
 
 ```bash
-# Set distance between RSEs (lower value = closer)
-rucio rse distance add --distance 1 SOURCE_RSE DEST_RSE
-# Set reverse distance if needed
-rucio rse distance add --distance 1 DEST_RSE SOURCE_RSE
+# Set distance between RSEs (lower value = closer), in both directions
+rucio rse distance set POSIX_RSE WEBDAV_RSE --distance 1 --bidirectional
+
+# Show it
+rucio rse distance show POSIX_RSE WEBDAV_RSE
 ```
+
+To set a distance in one direction only, leave out `--bidirectional`.
 
 ### 2. Protocol Selection
 
@@ -609,6 +693,25 @@ Before deploying to production:
 
 ---
 
+## Clean up
+
+Remove what this page created.
+
+```bash
+for RSE in POSIX_RSE WEBDAV_RSE EXAMPLE_DISK_RSE EXAMPLE_TAPE_RSE EXPERIMENT_TAPE_RSE; do
+  rucio rse remove $RSE
+done
+rm -r /tmp/$TEST_FILE /tmp/rse-test /tmp/rucio/posix-rse
+```
+
+:::note
+Removing an RSE only marks it as deleted, and its name stays reserved: adding
+an RSE with the same name again fails with `RSE '...' already exists!`. To run
+the examples a second time on the same instance, choose new RSE names.
+:::
+
+---
+
 ## Additional Resources
 
 - [FTS3 Documentation](https://fts3-docs.web.cern.ch/)
@@ -619,6 +722,9 @@ Before deploying to production:
 
 ## Quick Reference Commands
 
+Reference syntax: replace the upper-case placeholders. Run
+`rucio <command> --help` for all options.
+
 ```bash
 # List all RSEs
 rucio rse list
@@ -626,8 +732,8 @@ rucio rse list
 # Add a new RSE
 rucio rse add RSE_NAME
 
-# Add a new protocol
-rucio rse protocol add [OPTIONS] RSE_NAME
+# Add a new protocol (see --help for --port, --impl and --domain-json)
+rucio rse protocol add RSE_NAME --hostname HOSTNAME --scheme SCHEME --prefix PREFIX
 
 # Show RSE details
 rucio rse show RSE_NAME
@@ -636,14 +742,14 @@ rucio rse show RSE_NAME
 rucio rse attribute list RSE_NAME
 
 # Add a new RSE attribute or update an existing one
-rucio rse attribute add RSE_NAME --key ATTRIBUTE --value VALUE
+rucio rse attribute set RSE_NAME --key ATTRIBUTE --value VALUE
 
 # List account limits
 rucio account limit list ACCOUNT_NAME
 
 # Modify quota to an account
-rucio account limit add ACCOUNT_NAME --rse RSE_NAME --bytes LIMIT
+rucio account limit set ACCOUNT_NAME --rse RSE_NAME --bytes LIMIT
 
 # Test file upload
-rucio upload --rse RSE_NAME --scope SCOPE file.txt
+rucio upload --rse RSE_NAME --scope SCOPE FILE
 ```

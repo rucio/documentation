@@ -21,7 +21,17 @@ should advise other contributors in their efforts.
 - Take responsibility for the evolution and maintenance of your component;
    - This means making an effort to actively improve the component, rather than solely reacting to bug submissions;
 - Take an active role in the Rucio project, be open to sharing your opinion on how your component, but also the wider Rucio project, should evolve;
-   - Participate in the major release planning;
+   - For [Medium-Term Plan](./developer/development_planning.md#medium-term-plan)
+     themes involving your component, estimate the effort and duration with
+     the project leader and the proposing communities. Review unfinished work
+     with them each year.
+   - Draw up the [Plan of Work](./developer/development_planning.md#plan-of-work) with the project leader.
+   - Participate in the preparation of each [major release roadmap](./developer/development_planning.md#major-release-roadmap).
+   - Regularly review the open issues and wishlist items of your component
+     in accordance with the
+     [Issue Management](./developer/issue_management.md#component-reviews-and-triage-decisions)
+     guidelines. Particular attention should be given to this review when
+     preparing the annual Plan of Work and the major release roadmaps.
 - Regularly join the weekly Rucio meeting;
 - Be present on the [Rucio Mattermost team](./mattermost.md);
 - Keep the documentation of your component accurate and up to date;

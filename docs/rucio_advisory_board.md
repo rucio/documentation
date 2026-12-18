@@ -41,9 +41,9 @@ board meetings.
 | ----------------------------------- | ------------------------ | -------------------- |
 | [ATLAS](https://atlas.cern)         | David South, DESY        | 2023-Apr to 2027-Mar |
 | [Belle II](https://www.belle2.org)  | Cedric Serfon, BNL       | 2023-Jun to 2027-May |
-| [CMS](https://cms.cern)             | Eric Vaandering, FNAL    | 2025-Feb to 2027-Jan |
+| [CMS](https://cms.cern)             | Eric Vaandering, FNAL    | 2025-Feb to 2029-Jan |
 | [CTAO](https://www.ctao.org)        | Mieke Bouwhuis, CTAO     | 2025-May to 2027-May |
-| [DUNE](https://www.dunescience.org) | Mike Kirby, BNL          | 2023-Feb to 2027-Jan |
+| [DUNE](https://www.dunescience.org) | Mike Kirby, BNL          | 2023-Feb to 2029-Jan |
 | [ESCAPE](https://projectescape.eu)  | Giovanni Guerrieri, CERN | 2025-Feb to 2027-Jan |
 | [SKAO](https://www.skao.int/)       | Rosie Bolton, SKAO       | 2024-Jun to 2028-May |
 
@@ -73,6 +73,11 @@ The RAB meets as needed, nominally twice a year. Meetings generally take place
 at CERN, with remote participation possibilities. The RAB members agree to
 select a secretary for each meeting who will be in charge of keeping minutes.
 Minutes are kept internal to the RAB.
+
+At its annual planning meeting, the RAB reviews progress on the
+[Medium-Term Plan](developer/development_planning.md#medium-term-plan)
+and recommends which themes to adopt, continue, change or defer.
+The project leader considers these recommendations and decides on the plan.
 
 Should a representative be exceptionally impeded to join a board meeting, they can
 nominate a replacement representative, from their RSC, to join the meeting. The

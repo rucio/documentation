@@ -173,9 +173,9 @@ Different options are shown in figure and described below.
       ssl_key_file = /etc/rucio/certs/hermes-client-key.pem
       # Virtual host, optional
       broker_virtual_host = /
-      # Non-SSL port (used if use_ssl=False)
-      nonssl_port = 61613
-      # SSL port (used if use_ssl=True)
+      # Broker port, used for both SSL and non-SSL connections.
+      # (Before 42.0.0, `nonssl_port` was used when use_ssl=False;
+      # it was removed in 42.0.0.)
       port = 61614
       # ActiveMQ username/password (used if use_ssl=False)
       username =

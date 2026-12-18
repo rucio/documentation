@@ -37,7 +37,6 @@ from single files up to Petabyte sized datasets.
 
 - [Setting Up the Rucio Client](user/setting_up_the_rucio_client.md)
 - [Using the Client](user/using_the_client.md)
-- [Using the Admin Client](user/using_the_admin_client.md)
 
 ## Administration
 
@@ -64,6 +63,7 @@ libraries. We also have a contribution guide for those who wish to pitch in.
 - [Client API Documentation](pathname:///html/client_api/accountclient.html)
 - [REST API Documentation](pathname:///html/rest_api_doc.html)
 - [Contributing guide](contributing)
+- [Development Planning](developer/development_planning.md)
 
 ## Contributing to the Documentation
 
