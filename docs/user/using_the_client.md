@@ -7,6 +7,27 @@ sidebar_position: 3
 Rucio provides several commands for the end-user. See [executables](bin/rucio.md).
 The command line client is called ``rucio``.
 
+## Prerequisites
+
+- A Rucio client, version 42 or later,
+  [set up and authenticated](setting_up_the_rucio_client.md) against a Rucio
+  instance, for example the
+  [development environment](../operator/setting_up_demo.md).
+- The transfer library your RSE uses, needed for `rucio upload` and
+  `rucio download`. Many RSEs use GFAL, whose Python bindings (`gfal2`) are not
+  installed with `pip install rucio-clients`.
+- A user account with a scope you can write to and an RSE where you have quota.
+  The [Admin Methods](#admin-methods) section needs an account with admin
+  rights (for example `root`).
+- These variables, used by the commands on this page:
+
+  ```bash
+  export RUCIO_SCOPE=user.$USER    # a scope you can write to
+  export RUCIO_RSE=YOUR_RSE        # an RSE where you have quota
+  ```
+
+[Creating test data](#creating-test-data) uploads two small files that the
+later sections use, and [Clean up](#clean-up) removes them again.
 
 ## Getting help
 
@@ -16,141 +37,78 @@ To get an overview of the available ``rucio`` subcommands and flags, run:
 rucio --help
 ```
 
-## Enable command line autocompletion
-
-If you would like to automatically complete ``rucio`` commands, install the
-[argcomplete](https://pypi.org/project/argcomplete/) package and run:
-
-```bash
-eval "$(register-python-argcomplete rucio)"
-```
-
-Next, type ``rucio `` (note the trailing space) and press the <kbd>Tab</kbd>
-key to see all available options. To use the autocompletion feature, type enough
-letters of a subcommand or flag to uniquely define it and then press
-<kbd>Tab</kbd>.
-
 ## Getting user information
 
 The first thing you might try is to check who you are:
 
 ```bash
-$ rucio whoami
-status     : ACTIVE
-account    : jdoe
-account_type : SERVICE
-created_at : 2014-01-17T07:52:18
-updated_at : 2014-01-17T07:52:18
-suspended_at : None
-deleted_at : None
-email      : jdoe@blahblah.com
+rucio whoami
 ```
 
-You can switch between different accounts by setting the `RUCIO_ACCOUNT`
-variable:
-
-```bash
-$ export RUCIO_ACCOUNT=root
-$ rucio whoami
-status     : ACTIVE
-account    : jdoe
-account_type : SERVICE
-created_at : 2014-01-17T07:51:59
-updated_at : 2014-01-17T07:51:59
-suspended_at : None
-deleted_at : None
-email      : root@blahblah.com
-```
-
-If you try to authenticate with an account that is not mapped with your
-credentials:
-
-```bash
-$ export RUCIO_ACCOUNT=janedoe
-$ rucio whoami
-cannot get auth_token
-2018-01-30 16:50:08,554 ERROR   Cannot authenticate.
-Details: x509 authentication failed
-2018-01-30 16:50:08,554 ERROR   Please verify that your proxy is \
-  still valid and renew it if needed.
-```
-
-The VO to authenticate against is set in the configuration file, if you're
-running a *multi-VO* instance of Rucio. However you can specify a different VO
-as a CLI argument if your credentials map to an account there too:
-
-```bash
-$ rucio whoami
-status     : ACTIVE
-account    : jdoe
-account_type : SERVICE
-created_at : 2014-01-17T07:52:18
-updated_at : 2014-01-17T07:52:18
-suspended_at : None
-deleted_at : None
-email      : jdoe@normalvo.com
-```
-
-```bash
-$ rucio --vo abc --account root whoami
-status     : ACTIVE
+```text
 account    : root
 account_type : SERVICE
-created_at : 2014-01-17T07:51:59
-updated_at : 2014-01-17T07:51:59
-suspended_at : None
+email      : None
 deleted_at : None
-email      : root@abc.com
+updated_at : 2026-12-08T13:13:04
+suspended_at : None
+status     : ACTIVE
+created_at : 2026-12-08T13:13:04
+```
+
+If your credentials are mapped to more than one account, you can choose the
+account by setting the `RUCIO_ACCOUNT` variable:
+
+```bash
+RUCIO_ACCOUNT=YOUR_OTHER_ACCOUNT rucio whoami
+```
+
+If the account is not mapped to your credentials, authentication fails:
+
+```text
+2026-12-17 13:54:00,970 ERROR   Cannot authenticate.
+Details: CannotAuthenticate: Cannot authenticate to account janedoe with given credentials
+```
+
+If you're running a *multi-VO* instance of Rucio, the VO to authenticate
+against is set in the configuration file. You can specify a different VO as a
+CLI argument if your credentials map to an account there too:
+
+```bash
+rucio --vo YOUR_VO --account YOUR_ACCOUNT whoami
 ```
 
 ## Open ID Connect authentication examples
 
-There are 3 CLI login methods. Two were introduced in order to avoid typing the
-password in the Rucio CLI. The default Identity Provider `(IdP)/issuer` is
-configured on the side of Rucio server. In case multiple IdPs are supported,
-user can specify which one he desires to use by `--oidc-issuer=\<IdP nickname\>`
-option (where IdP nickname is the key under which issuers are configured on
-Rucio server side in the *idpsecrets.json* file). In the following examples we
-assume that user does not want to use the rucio account name specified in the
-*rucio.cfg* file on the client side (if so `-a` parameter can be omitted).  If
-*auth_type* is specified to be "oidc" in the *rucio.cfg* file, `-S` can be
-omitted as well.  Furthermore, we use the same default issuer as configured on
-Rucio server side.
+There are two CLI login methods, and neither needs your password on the command
+line. The default Identity Provider (IdP, or issuer) is configured on the Rucio
+server. If the server supports several IdPs, choose one with
+`--oidc-issuer IDP_NICKNAME`, where `IDP_NICKNAME` is the key under which the
+issuer is configured in the server's *idpsecrets.json* file. The examples below
+give the account explicitly; if *rucio.cfg* on the client side already sets
+`account`, you can leave out `--account`. If *rucio.cfg* sets *auth_type* to
+"oidc", you can leave out `--auth-strategy` as well. The examples use the
+default issuer configured on the server.
 
 1. Login via user's browser + fetch code:
 
   ```bash
-  rucio --account \<rucio_account_name\> --auth-strategy OIDC -v whoami
+  rucio --account YOUR_ACCOUNT --auth-strategy oidc -v whoami
   ```
 
 1. Login via user's browser + polling Rucio auth server:
 
   ```bash
-  rucio --account \<rucio_account_name\> --auth-strategy OIDC --oidc-polling -v whoami
+  rucio --account YOUR_ACCOUNT --auth-strategy oidc --oidc-polling -v whoami
   ```
-
-1. Automatic login:
-
-  ```bash
-  rucio --account \<rucio_account_name\> \
-    --auth-strategy OIDC \
-    --oidc-user=\<idp_username\> \
-    --oidc-password=\<idp_password\> \
-    --oidc-auto \
-    -v \
-    whoami
-  ```
-
-We strongly discourage this approach, typing your password in CLI does not
-comply with OAuth2/OIDC standard !
 
 If Rucio Server is granted a user both valid access and refresh tokens, it is
 also possible to configure Rucio Client to ask Rucio Server for token
-refresh. Assuming user used one of the 3 CLI authentication methods above +
+refresh. Assuming user used one of the CLI login methods above +
 requested offline_access in the scope, rucio.cfg file can be configured with the
 following parameters in the `[client]` section:
 
-```bash
+```cfg
 [client]
 auth_oidc_refresh_active = true
 auth_oidc_refresh_before_exp = 20
@@ -167,15 +125,16 @@ oauth_manager daemon run, it will return this existing new token. If the
 presented token is invalid/expired/does not have refresh token in the DB, no
 refresh will be attempted.
 
-Example of rucio.cfg file configuration with automatic token refresh:
+Example of rucio.cfg file configuration with automatic token refresh (a
+template: replace the upper-case values):
 
 ```cfg
 [client]
 
-rucio_host = https://\<rucio_host\>:443
-auth_host = https://\<rucio_auth_host\>:443
+rucio_host = https://YOUR_RUCIO_HOST:443
+auth_host = https://YOUR_RUCIO_AUTH_HOST:443
 auth_type = oidc
-account = \<rucio_account_name\>
+account = YOUR_ACCOUNT
 oidc_audience = rucio
 oidc_scope = openid profile offline_access
 oidc_issuer = wlcg
@@ -204,31 +163,30 @@ via the Rucio login mechanisms (CLI, WebUI), one has to make sure that:
   file).
 - same as above is true for the use of audience claim
 - token issuer is known to Rucio Authentication server
-- the identity of the token (`SUB=\<user sub claim\>, ISS=\<issuer url\>`) is
+- the identity of the token (`SUB=USER_SUB_CLAIM, ISS=ISSUER_URL`) is
   assigned to an existing Rucio account (pre-provisioned)
 
 If so, one can directly present the token to the Rucio REST endpoint in the
 `X-Rucio-Auth-Token` header, e.g.:
 
 ```python
-python
 import requests
-s=requests.session()
-your_token=\<your JWT access token string\>
-headers={'X-Rucio-Auth-Token': your_token}
-address='https://\<Rucio Auth Server Name\>/accounts/guenther'
-result=s.get(address, headers=headers, verify=False)
-result.text
-u'{
-  "status": "ACTIVE",
-  "account": "guenther",
-  "account_type": "USER",
-  "created_at": "2019-11-13T13:01:58",
-  "suspended_at": null,
-  "updated_at": "2019-11-13T13:01:58",
-  "deleted_at": null,
-  "email": "jaroslav.guenther@gmail.com"
-}'
+
+RUCIO_HOST = 'YOUR_RUCIO_HOST'
+ACCOUNT = 'YOUR_ACCOUNT'
+TOKEN = 'YOUR_JWT_ACCESS_TOKEN'
+CA_CERT = 'YOUR_CA_CERT'  # the ca_cert from your rucio.cfg
+
+response = requests.get(
+    f'https://{RUCIO_HOST}/accounts/{ACCOUNT}',
+    headers={'X-Rucio-Auth-Token': TOKEN},
+    verify=CA_CERT,
+)
+print(response.json())
+```
+
+```text
+{'account': 'root', 'account_type': 'SERVICE', 'email': None, 'deleted_at': None, 'updated_at': '2026-12-08T13:13:04', 'suspended_at': None, 'status': 'ACTIVE', 'created_at': '2026-12-08T13:13:04'}
 ```
 
 There is also an option to specify a `auth_token_file_path` in the `client`
@@ -252,14 +210,15 @@ comma separated list of section names. The configuration should also contain a s
 with a value for `config_file`. The call will be repeated for using each of these
 configuration files. The path can be the path of the original config file.
 
-Example of a configuration file using multi-RI:
+Example of a configuration file using multi-RI (a template: replace the
+upper-case values):
 
 ```cfg
 [client]
-rucio_host = https://\<rucio_host\>:443
-auth_host = https://\<rucio_auth_host\>:443
+rucio_host = https://YOUR_RUCIO_HOST:443
+auth_host = https://YOUR_RUCIO_AUTH_HOST:443
 auth_type = oidc
-account = \<rucio_account_name\>
+account = YOUR_ACCOUNT
 oidc_audience = rucio
 oidc_scope = openid profile offline_access
 oidc_issuer = wlcg
@@ -278,21 +237,50 @@ config_file = /opt/rucio/etc/rucio_other_server.cfg
 You can query the list of available RSEs:
 
 ```bash
-$ rucio rse list
-SITE1_DISK
-SITE1_TAPE
-SITE2_DISK
-SITE2_SCRATCH
-SITE3_TAPE
+rucio rse list
 ```
 
-If the RSEs are tagged with attributes you can build RSE expressions and query
-the sites matching these expressions:
+```text
+WEB1
+XRD1
+XRD2
+XRD3
+```
+
+You can also list only the RSEs that match an
+[RSE expression](../started/concepts/rse_expressions.md), for example all disk
+RSEs:
 
 ```bash
-$ rucio rse list --rses "tier=1&disk=1"
-SITE1_DISK
-SITE2_DISK
+rucio rse list --rses "rse_type=DISK"
+```
+
+## Creating test data
+
+The next sections work on two small test files in a dataset. Create the files
+and upload them to your RSE. `TEST_ID` makes the names unique, so you can run
+the page more than once:
+
+```bash
+export TEST_ID=$(date +%s)
+mkdir -p /tmp/rucio-test
+for i in 1 2; do
+  dd if=/dev/urandom of=/tmp/rucio-test/test.file.$i.$TEST_ID bs=1024 count=1024
+done
+rucio upload /tmp/rucio-test/test.file.*.$TEST_ID \
+  --rse $RUCIO_RSE --scope $RUCIO_SCOPE --lifetime 86400
+```
+
+`rucio upload` names each file's DID after the file name, for example
+`$RUCIO_SCOPE:test.file.1.$TEST_ID`, and creates a rule for it that expires
+after one day (`--lifetime` is in seconds). Then create a dataset and attach
+the files to it:
+
+```bash
+rucio did add $RUCIO_SCOPE:test.dataset.$TEST_ID --type dataset
+rucio did content add \
+  $RUCIO_SCOPE:test.file.1.$TEST_ID $RUCIO_SCOPE:test.file.2.$TEST_ID \
+  --to-did $RUCIO_SCOPE:test.dataset.$TEST_ID
 ```
 
 ## Querying information about DIDs
@@ -300,55 +288,65 @@ SITE2_DISK
 To list all the possible scopes and the accounts that own them:
 
 ```bash
-$ rucio scope list
-+----------------+-------------+
-| SCOPE          | ACCOUNT     |
-|----------------+-------------|
-| mc             | root        |
-| data           | root        |
-| user.jdoe      | jdoe        |
-| user.janedoe   | janedoe     |
-+----------------+-------------+
+rucio scope list
+```
+
+```text
++------------------+-----------+
+| SCOPE            | ACCOUNT   |
+|------------------+-----------|
+| mock             | jdoe      |
+| archive          | root      |
+| test             | root      |
++------------------+-----------+
 ```
 
 You can query the DIDs matching a certain pattern. It always requires to specify
 the scope in which you want to search:
 
 ```bash
-$ rucio did list user.jdoe:*
-+-------------------------------------------+--------------+
-| SCOPE:NAME                                | [DID TYPE]   |
-|-------------------------------------------+--------------|
-| user.jdoe:user.jdoe.test.container.1234.1 | CONTAINER    |
-| user.jdoe:user.jdoe.test.container.1234.2 | CONTAINER    |
-| user.jdoe:user.jdoe.test.dataset.1        | DATASET      |
-| user.jdoe:user.jdoe.test.dataset.2        | DATASET      |
-+-------------------------------------------+--------------+
+rucio did list "$RUCIO_SCOPE:*.$TEST_ID"
 ```
 
-You can filter by key/value, e.g.:
+```text
++------------------------------+--------------+
+| SCOPE:NAME                   | [DID TYPE]   |
+|------------------------------+--------------|
+| test:test.dataset.1797515645 | DATASET      |
++------------------------------+--------------+
+```
+
+`rucio did list` returns only collections (datasets and containers) by default.
+You can filter by key/value: use `--filter type=file` to list only files, or
+`--filter type=all` to list files and collections:
 
 ```bash
-$ rucio did list user.jdoe:* --filter type=CONTAINER
-+-------------------------------------------+--------------+
-| SCOPE:NAME                                | [DID TYPE]   |
-|-------------------------------------------+--------------|
-| user.jdoe:user.jdoe.test.container.1234.1 | CONTAINER    |
-| user.jdoe:user.jdoe.test.container.1234.2 | CONTAINER    |
-+-------------------------------------------+--------------+
+rucio did list "$RUCIO_SCOPE:*.$TEST_ID" --filter type=file
+```
+
+```text
++-----------------------------+--------------+
+| SCOPE:NAME                  | [DID TYPE]   |
+|-----------------------------+--------------|
+| test:test.file.1.1797515645 | FILE         |
+| test:test.file.2.1797515645 | FILE         |
++-----------------------------+--------------+
 ```
 
 If you want to resolve a collection (CONTAINER or DATASET) into the list of its
 constituents:
 
 ```bash
-$ rucio did content list user.jdoe:user.jdoe.test.container.1234.1
-+------------------------------------+--------------+
-| SCOPE:NAME                         | [DID TYPE]   |
-|------------------------------------+--------------|
-| user.jdoe:user.jdoe.test.dataset.1 | DATASET      |
-| user.jdoe:user.jdoe.test.dataset.2 | DATASET      |
-+------------------------------------+--------------+
+rucio did content list $RUCIO_SCOPE:test.dataset.$TEST_ID
+```
+
+```text
++-----------------------------+--------------+
+| SCOPE:NAME                  | [DID TYPE]   |
+|-----------------------------+--------------|
+| test:test.file.1.1797515645 | FILE         |
+| test:test.file.2.1797515645 | FILE         |
++-----------------------------+--------------+
 ```
 
 ## Rules operations
@@ -356,28 +354,30 @@ $ rucio did content list user.jdoe:user.jdoe.test.container.1234.1
 You can create a new rule like this:
 
 ```bash
-$ rucio rule add user.jdoe:user.jdoe.test.container.1234.1 \
-  --lifetime 1209600 \
-  --copies 1 \
-  --rses "tier=1&disk=1"
-a12e5664555a4f12b3cc6991db5accf9
+rucio rule add $RUCIO_SCOPE:test.dataset.$TEST_ID \
+  --copies 1 --rses $RUCIO_RSE --lifetime 86400
 ```
 
-The command returns the rule_id of the rule.
+The command returns the rule_id of the rule:
+
+```text
+9fb59bba801345729fb9a4593ae5454c
+```
 
 You can list the rules for a particular DID:
 
 ```bash
-$ rucio rule list --did user.jdoe:user.jdoe.test.container.1234.1
-ID    ACCOUNT  SCOPE:NAME  STATE[OK/REPL/STUCK]  RSE_EXPRESSION  COPIES  EXPIRES
-----  -------  ----------  --------------------  --------------  ------  -------
-a...  jdoe     user....    OK[3/0/0]             tier=1&disk=1   1       2018...
-b...  janedoe  user....    REPLICATING[4/1/1     tier=1&tape=1   2
-4...  mc       user....    OK[3/0/0]             tier=1&tape=1   2
+rucio rule list --did $RUCIO_SCOPE:test.dataset.$TEST_ID
+```
+
+```text
+ID                                ACCOUNT    SCOPE:NAME                    STATE[OK/REPL/STUCK]    RSE_EXPRESSION    COPIES    SIZE    EXPIRES (UTC)        CREATED (UTC)
+--------------------------------  ---------  ----------------------------  ----------------------  ----------------  --------  ------  -------------------  -------------------
+9fb59bba801345729fb9a4593ae5454c  root       test:test.dataset.1797515645  OK[2/0/0]               XRD1              1         N/A     2026-12-18 13:54:22  2026-12-17 13:54:22
 ```
 
 The state indicates how many locks (physical replicas of the files) are OK,
-Replicating or Stuck
+Replicating or Stuck.
 
 ## Accessing files
 
@@ -385,49 +385,62 @@ The command to download DIDs locally is called rucio download. It supports
 various sets of option. You can invoke it like this:
 
 ```bash
-$ rucio download user.jdoe:user.jdoe.test.container.1234.1
-2018-02-02 15:13:08,450 INFO    Thread 1/3 : Starting the download of user.jdoe:test.file.2
-2018-02-02 15:13:08,451 INFO    Thread 2/3 : Starting the download of user.jdoe:test.file.3
-2018-02-02 15:13:08,451 INFO    Thread 3/3 : Starting the download of user.jdoe:test.file.1
-2018-02-02 15:13:08,503 INFO    Thread 1/3 : File user.jdoe:test.file.2 trying \
-  from SITE1_DISK
-2018-02-02 15:13:08,549 INFO    Thread 2/3 : File user.jdoe:test.file.3 trying \
-  from SITE2_DISK
-2018-02-02 15:13:08,551 INFO    Thread 3/3 : File user.jdoe:test.file.1 trying \
-  from SITE1_DISK
-2018-02-02 15:13:10,399 INFO    Thread 3/3 : File user.jdoe:test.file.1 \
-  successfully downloaded from SITE1_DISK
-2018-02-02 15:13:10,415 INFO    Thread 2/3 : File user.jdoe:test.file.3 \
-  successfully downloaded from SITE2_DISK
-2018-02-02 15:13:10,420 INFO    Thread 3/3 : File user.jdoe:test.file.1 \
-  successfully downloaded. 39.247 kB in 1.85 seconds = 0.02 MBps
-2018-02-02 15:13:10,537 INFO    Thread 2/3 : File user.jdoe:test.file.3 \
-  successfully downloaded. 641.427 kB in 1.87 seconds = 0.34 MBps
-2018-02-02 15:13:10,614 INFO    Thread 1/3 : File user.jdoe:test.file.2 \
-  successfully downloaded from SITE1_DISK
-2018-02-02 15:13:10,633 INFO    Thread 1/3 : File user.jdoe:test.file.2 \
-  successfully downloaded. 636.075 kB in 2.11 seconds = 0.3 MBps
+rucio download $RUCIO_SCOPE:test.dataset.$TEST_ID --dir /tmp/rucio-test/download
+```
+
+It downloads the files into a directory named after the dataset, and ends with
+a summary:
+
+```text
+...
+2026-12-17 13:54:26,461 INFO    Thread 0/2: File test:test.file.1.1797515645 successfully downloaded. 1.049 MB in 0.15 seconds = 6.99 MBps
+2026-12-17 13:54:26,499 INFO    Thread 1/2: File test:test.file.2.1797515645 successfully downloaded. 1.049 MB in 0.15 seconds = 6.99 MBps
 ----------------------------------
 Download summary
 ----------------------------------------
-DID user.jdoe:user.jdoe.test.container.1234.1
-Total files :                                 3
-Downloaded files :                            3
-Files already found locally :                 0
-Files that cannot be downloaded :             0
+DID test:test.dataset.1797515645
+Total files (DID):                            2
+Total files (filtered):                       2
+Downloaded files:                             2
+Files already found locally:                  0
+Files that cannot be downloaded:              0
 ```
+
+## Clean up
+
+Remove the dataset's rule and the local files:
+
+```bash
+rucio rule remove $RUCIO_SCOPE:test.dataset.$TEST_ID --rses $RUCIO_RSE
+rm -r /tmp/rucio-test
+```
+
+`rucio rule remove` makes the rule expire within an hour. The rules that
+`rucio upload` created for the two files expire after the one day set with
+`--lifetime`; Rucio can then delete the files.
 
 ## Admin Methods
 
 Rucio also has a variety of administration tools.
 They are visible to all users, but unless a user has appropriate permissions as set by the [operator's permission policy package](../operator/policy_packages/policy-package-development#permission-and-schema-modules), they will receive a `AccessDenied` exception.
 
+The examples in this section create an account and an RSE. Choose their names
+first:
+
+```bash
+export NEW_ACCOUNT=testuser       # the account to create
+export NEW_RSE=TEST_SCRATCH       # the RSE to create
+```
+
+Rucio keeps the names of removed accounts and RSEs, so to run this section
+again on the same instance, choose new names.
+
 ### Account and identity methods
 
 To create a new account:
 
 ```bash
-  $ rucio account add jdoe USER --email jdoe@blahblih.com
+rucio account add $NEW_ACCOUNT USER --email $NEW_ACCOUNT@example.com
 ```
 
 You can choose different types in the list USER, GROUP, SERVICE. Different
@@ -435,72 +448,50 @@ policies/permissions can be set depending on the account type.  Once the account
 is created, you need to create and attach an identity to this account:
 
 ```bash
-  $ rucio account identity add jdoe --type X509 \
-      --id "CN=jdoe,OU=Users,OU=Organic Units,DC=blih,DC=blah" \
-      --email jdoe@blahblih.com
+rucio account identity add $NEW_ACCOUNT --type X509 \
+  --id "CN=$NEW_ACCOUNT,OU=Users,DC=example,DC=com" \
+  --email $NEW_ACCOUNT@example.com
 ```
 
-The list of possible identity types is X509, GSS, USERPASS, SSH:
+The list of possible identity types is X509, GSS, USERPASS, SSH, OIDC:
 
 ```bash
-  $ rucio account identity list jdoe
-  Identity: CN=jdoe,OU=Users,OU=Organic Units,DC=blih,DC=blah,        type: X509
+rucio account identity list $NEW_ACCOUNT
+```
+
+```text
+Identity: CN=testuser,OU=Users,DC=example,DC=com,   type: X509
 ```
 
 You can set attributes to the users:
 
 ```bash
-  $ rucio account attribute set --key country --value xyz jdoe
+rucio account attribute set $NEW_ACCOUNT --key country --value xyz
 ```
 
 And list these attributes:
 
 ```bash
-  $ rucio account attribute list jdoe
-  +---------+-------+
-  | Key     | Value |
-  |---------+-------|
-  | country | xyz   |
-  +---------+-------+
+rucio account attribute list $NEW_ACCOUNT
+```
+
+```text
++---------+---------+
+| Key     | Value   |
+|---------+---------|
+| country | xyz     |
++---------+---------+
 ```
 
 You can also list all the accounts matching a certain attribute using the filter
 option:
 
 ```bash
-  $ rucio account list --filter "country=xyz"
-  jdoe
+rucio account list --filter "country=xyz"
 ```
 
-To set the quota for one account on a given RSE:
-
-```bash
-  $ rucio account limit set jdoe --rse SITE2_SCRATCH --bytes 10000000000000
-  Set account limit for account jdoe on RSE SITE2_SCRATCH: 10.000 TB
-  $ rucio account limit list jdoe --rse SITE2_SCRATCH
-+----------------+---------+-----------+--------------+
-| RSE            | USAGE   | LIMIT     | QUOTA LEFT   |
-|----------------+---------+-----------+--------------|
-| SITE2_SCRATCH  | 0.000 B | 10.000 TB | 10.000 TB    |
-+----------------+---------+-----------+--------------+
-```
-
-Limits can also be set for RSE Expressions rather than single RSEs by using the `--locality` argument.
-
-```bash
-  $ rucio account limit set jdoe --rse rse_type=DISK --bytes 10000000000000 --locality global
-  Set account limit for account jdoe on rse_type=DISK: 10.000 TB
-  $ rucio account limit list jdoe
-+----------------+---------+-----------+--------------+
-| RSE            | USAGE   | LIMIT     | QUOTA LEFT   |
-|----------------+---------+-----------+--------------|
-| SITE2_SCRATCH  | 0.000 B | 10.000 TB | 10.000 TB    |
-+----------------+---------+-----------+--------------+
-+------------------+---------+-----------+--------------+
-| RSE EXPRESSION   | USAGE   | LIMIT     | QUOTA LEFT   |
-|------------------+---------+-----------+--------------|
-| rse_type=DISK    | 0.000 B | 10.000 TB | 10.000 TB    |
-+------------------+---------+-----------+--------------+
+```text
+testuser
 ```
 
 ### Scope methods
@@ -508,7 +499,7 @@ Limits can also be set for RSE Expressions rather than single RSEs by using the 
 To create a new scope:
 
 ```bash
-  $ rucio scope add user.jdoe --account jdoe
+rucio scope add user.$NEW_ACCOUNT --account $NEW_ACCOUNT
 ```
 
 Only the owner of the scope or privileged users can write into the scope.
@@ -518,26 +509,71 @@ Only the owner of the scope or privileged users can write into the scope.
 To create a new RSE:
 
 ```bash
-  $ rucio rse add SITE2_SCRATCH
+rucio rse add $NEW_RSE
 ```
 
 To add a RSE attribute:
 
 ```bash
-  $ rucio rse attribute set SITE2_SCRATCH --key country --value xyz
+rucio rse attribute set $NEW_RSE --key country --value xyz
 ```
 
 To check an RSE attribute:
 
 ```bash
-  $ rucio rse attribute list SITE2_SCRATCH
-  country: xyz
+rucio rse attribute list $NEW_RSE
+```
+
+```text
+TEST_SCRATCH: True
+country: xyz
+```
+
+### Account limit methods
+
+To set the quota for one account on a given RSE:
+
+```bash
+rucio account limit set $NEW_ACCOUNT --rse $NEW_RSE --bytes 10TB
+```
+
+Limits can also be set for RSE Expressions rather than single RSEs by using the `--locality` argument.
+
+```bash
+rucio account limit set $NEW_ACCOUNT --rse "country=xyz" --bytes 10TB \
+  --locality global
+rucio account limit list $NEW_ACCOUNT
+```
+
+```text
+Set account limit for account testuser on RSE country=xyz: 10.000 TB
++--------------+---------+-----------+--------------+
+| RSE          | USAGE   | LIMIT     | QUOTA LEFT   |
+|--------------+---------+-----------+--------------|
+| TEST_SCRATCH | 0.000 B | 10.000 TB | 10.000 TB    |
++--------------+---------+-----------+--------------+
++------------------+---------+-----------+--------------+
+| RSE EXPRESSION   | USAGE   | LIMIT     | QUOTA LEFT   |
+|------------------+---------+-----------+--------------|
+| country=xyz      | 0.000 B | 10.000 TB | 10.000 TB    |
++------------------+---------+-----------+--------------+
 ```
 
 ### Replica methods
 
-To declare bad (i.e. corrupted or lost replicas):
+To declare bad (i.e. corrupted or lost) replicas, give their PFNs. You can find
+a replica's PFN with `rucio replica list file SCOPE:NAME --pfns`:
 
 ```bash
-  $ rucio replica state update bad --reason "File corrupted" https://path/to/lost/file
+PFN="YOUR_REPLICA_PFN"
+rucio replica state update bad $PFN --reason "File corrupted"
+```
+
+### Clean up the admin examples
+
+Remove the RSE and the account (scopes can't be removed):
+
+```bash
+rucio rse remove $NEW_RSE
+rucio account remove $NEW_ACCOUNT
 ```
