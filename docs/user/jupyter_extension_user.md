@@ -111,7 +111,7 @@ If one or more files are not available on the RSE mounted in your JupyterLab ses
 
 1. Check file replicas from the terminal:
    ```bash
-   rucio list-file-replicas <scope:name>
+   rucio replica list file SCOPE:NAME
    ```
 
 2. This may lead to two scenarios:
