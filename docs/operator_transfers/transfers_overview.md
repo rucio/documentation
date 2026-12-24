@@ -98,7 +98,7 @@ For example the user adds a rule to ensure that Rucio maintains two copies
 for each of the files on any of the RSEs.
 
 ```shell
-rucio add-rule someScope:dsName 2 '*'
+rucio rule add someScope:dsName --copies 2 --rses '*'
 ```
 
 The rule evaluation mechanism detects that a copy is already available
