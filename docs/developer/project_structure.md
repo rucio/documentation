@@ -24,7 +24,7 @@ Client is a standalone module which sends requests to a server.
 It can make calls to the Common module, but does not require direct knowledge of core's operation.
 It contacts the Rest API hosted in web.
 
-bin/rucio and bin/rucio-admin utilize functionality hosted in client.
+bin/rucio utilizes functionality hosted in client.
 
 If your change impacts how the user interacts with rucio, (the name of calls, arguments), this change should be made in client.
 
