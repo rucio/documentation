@@ -220,9 +220,7 @@ To debug the rucio webui, you will need to start the rucio server in non-debug m
 - Attach the debugger to the Rucio WebUI by clicking on the `Debug` icon in the left sidebar and selecting `UI: Debug` from the dropdown menu.
 - Press `F5` to start debugging the Rucio WebUI.
 
-### Debugging Rucio CLI Clients ( `rucio-admin` and `rucio`)
-
-#### Debug Rucio CLI client
+### Debugging Rucio CLI Client
 
 After you have run the `start-rucio` task, you can start debugging the Rucio CLI clients.
 
@@ -257,12 +255,6 @@ After you are finished debugging, you should remember to
 - detach the debugger from the debug process
 - run the `rucio-cli:post-debug` task to remove the debug configuration from the Rucio CLI clients.
 - run the `cleanup` task to remove all processes inside the container that were used for debugging.
-
-#### Debug rucio-admin client
-
-The instructions are the same as for the `rucio` client, except that you need to start the `rucio-admin:pre-debug` task to inject the debug configuration into the rucio-admin client.
-
-After debugging, you should run the `rucio-admin:post-debug` task to remove the debug configuration from the rucio-admin client.
 
 ### Debugging Rucio Tests
 
